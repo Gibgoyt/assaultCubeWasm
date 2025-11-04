@@ -40,6 +40,10 @@ void glVertex4f(float x, float y, float z, float w) {
     // TODO Phase 4: Add to vertex buffer
 }
 
+void glVertex3fv(const float *v) {
+    // TODO Phase 4: Add vertex from float array to vertex buffer
+}
+
 // Color specification stubs
 void glColor3d(double r, double g, double b) {
     // TODO Phase 4: Set current color
@@ -61,6 +65,10 @@ void glColor4ub(unsigned char r, unsigned char g, unsigned char b, unsigned char
     // TODO Phase 4: Set current color
 }
 
+void glColor4ubv(const unsigned char *v) {
+    // TODO Phase 4: Set current color from array
+}
+
 // Texture coordinate stubs
 void glTexCoord2f(float s, float t) {
     // TODO Phase 4: Set tex coords
@@ -68,6 +76,10 @@ void glTexCoord2f(float s, float t) {
 
 void glTexCoord2d(double s, double t) {
     // TODO Phase 4: Set tex coords
+}
+
+void glTexCoord2i(int s, int t) {
+    // TODO Phase 4: Set tex coords from integers
 }
 
 // Normal vector stubs
@@ -98,6 +110,23 @@ void glRotatef(float angle, float x, float y, float z) {
 
 void glScalef(float x, float y, float z) {
     // TODO Phase 4: Scale matrix
+}
+
+void glLoadMatrixf(const float *m) {
+    // TODO Phase 4: Load matrix from array
+}
+
+void glMultMatrixf(const float *m) {
+    // TODO Phase 4: Multiply current matrix
+}
+
+// Projection functions
+void glOrtho(double left, double right, double bottom, double top, double nearVal, double farVal) {
+    // TODO Phase 4: Orthographic projection matrix
+}
+
+void glFrustum(double left, double right, double bottom, double top, double nearVal, double farVal) {
+    // TODO Phase 4: Perspective projection matrix
 }
 
 // Deprecated state functions
@@ -141,6 +170,51 @@ void glMaterialf(unsigned int face, unsigned int pname, float param) {
 }
 
 void glMaterialfv(unsigned int face, unsigned int pname, const float *params) {
+}
+
+// Texture reading (rarely used in-game, mostly for debugging)
+void glGetTexImage(unsigned int target, int level, unsigned int format,
+                   unsigned int type, void *pixels) {
+    // TODO Phase 4: Read texture data from GPU (not commonly used)
+    // WebGL doesn't support this directly - would need workaround
+}
+
+// OpenGL client state functions (for vertex arrays)
+void glEnableClientState(unsigned int array) {
+    // TODO Phase 4: Enable vertex attribute arrays
+}
+
+void glDisableClientState(unsigned int array) {
+    // TODO Phase 4: Disable vertex attribute arrays
+}
+
+void glColorPointer(int size, unsigned int type, int stride, const void *pointer) {
+    // TODO Phase 4: Set color attribute pointer
+}
+
+void glTexCoordPointer(int size, unsigned int type, int stride, const void *pointer) {
+    // TODO Phase 4: Set texture coordinate attribute pointer
+}
+
+void glVertexPointer(int size, unsigned int type, int stride, const void *pointer) {
+    // TODO Phase 4: Set vertex position attribute pointer
+}
+
+void glNormalPointer(unsigned int type, int stride, const void *pointer) {
+    // TODO Phase 4: Set normal attribute pointer
+}
+
+// Fog functions
+void glFogi(unsigned int pname, int param) {
+    // Fog done in shader
+}
+
+void glFogf(unsigned int pname, float param) {
+    // Fog done in shader
+}
+
+void glFogfv(unsigned int pname, const float *params) {
+    // Fog done in shader
 }
 
 } // extern "C"

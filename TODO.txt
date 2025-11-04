@@ -1,0 +1,610 @@
+# AssaultCube WebAssembly Port - TODO List
+# Last Updated: 2025-11-04
+# Current Status: Phase 2 Complete (95%) - Final linking in progress
+
+================================================================================
+CRITICAL REMAINING ITEMS TO COMPLETE PHASE 2 (COMPILATION & LINKING)
+================================================================================
+
+1. ADD REMAINING OPENGL STUB FUNCTIONS (gl_compat_stub.cpp)
+   Status: IN PROGRESS
+   Missing functions causing link errors:
+   - glVertex3fv(const float *v)
+   - glGetTexImage()
+   - Any other glVertex*() variants
+
+   Action: Add these to gl_compat_stub.cpp to complete linking
+
+2. ADD MISSING CLIENT FUNCTIONS (client_wasm.cpp)
+   Status: IN PROGRESS
+   Missing functions:
+   - writeservercfg()
+   - writepcksourcecfg()
+   - cleanupclient()
+   - refreshservers(void*, bool)
+   - serverskey(void*, int, bool)
+
+   Missing variables/objects:
+   - servmenu (gmenu object)
+   - urlparse::set(char const*)
+
+   Action: Add stubs for these functions in client_wasm.cpp
+
+3. ADD MISSING ENET FUNCTIONS (enet_stub.cpp)
+   Status: IN PROGRESS
+   Missing:
+   - enet_crc32_inc (incremental CRC32)
+
+   Action: Add stub implementation
+
+================================================================================
+PHASE 3: MAIN LOOP CONVERSION (AFTER LINKING SUCCEEDS)
+================================================================================
+
+Priority: HIGH
+Estimated Time: 2-3 days
+
+Current Issue:
+- main.cpp has blocking for(;;) loop (lines 1522-1597)
+- Browser requires non-blocking event loop
+
+Required Changes:
+1. Replace for(;;) with emscripten_set_main_loop()
+2. Convert main loop body to function: main_loop_iteration()
+3. Handle frame timing with Emscripten timing functions
+4. Test that game loop runs without blocking browser
+
+Files to Modify:
+- source/src/main.cpp (main game loop)
+
+Success Criteria:
+- Game initializes and runs main loop in browser
+- No browser freezing
+- Console shows frame updates
+
+================================================================================
+PHASE 4: WEBGL RENDERING CONVERSION (MAJOR WORK)
+================================================================================
+
+Priority: CRITICAL
+Estimated Time: 3-4 weeks
+Difficulty: HIGH
+
+Current Issue:
+- AssaultCube uses OpenGL 1.x fixed-function pipeline
+- WebGL only supports OpenGL ES 2.0 (shader-based rendering)
+- All rendering code needs conversion to VBOs + shaders
+
+TEMPORARY STUBS CREATED (gl_compat_stub.cpp):
+These are NO-OP functions that allow linking but don't render anything!
+
+Legacy OpenGL Functions Stubbed:
+- Immediate mode: glBegin(), glEnd()
+- Vertex specification: glVertex2f/d/3f/d/4f(), glVertex3fv()
+- Color specification: glColor3f/d/4f/ub()
+- Texture coordinates: glTexCoord2f/d()
+- Normals: glNormal3f()
+- Matrix stack: glPushMatrix(), glPopMatrix(), glLoadIdentity()
+- Transformations: glTranslatef(), glRotatef(), glScalef()
+- Legacy state: glShadeModel(), glAlphaFunc(), glPolygonMode()
+- Display lists: glGenLists(), glNewList(), glEndList(), glCallList()
+- Lighting: glLightf/fv(), glMaterialf/fv()
+- Texture fetching: glGetTexImage()
+
+REQUIRED WEBGL IMPLEMENTATIONS:
+
+1. CREATE SHADER SYSTEM (Week 1)
+   Files to create:
+   - source/src/shaders.cpp
+   - source/src/shaders.h
+
+   Tasks:
+   - Basic vertex shader (position + texcoord + color)
+   - Basic fragment shader (texture sampling + lighting)
+   - Shader compilation and linking
+   - Uniform management (matrices, textures, colors)
+   - Attribute management (position, texcoord, normal, color)
+
+2. CONVERT CORE RENDERING (Week 2)
+   File: source/src/rendergl.cpp (~1200 lines)
+
+   Functions to convert:
+   - gl_init() - WebGL context setup
+   - gl_drawframe() - Main rendering function
+   - setupscreen() - Canvas/context initialization
+   - All glBegin/glEnd calls → VBO rendering
+   - Matrix operations → manual matrix math (use existing glmatrixf class)
+
+   Tasks:
+   - Create VBO helper functions
+   - Implement matrix stack manually
+   - Convert all immediate mode to VBOs
+
+3. CONVERT WORLD RENDERING (Week 3)
+   Files to convert:
+   - source/src/rendercubes.cpp - Cube geometry to VBOs
+   - source/src/worldrender.cpp - World rendering
+   - source/src/renderstrips.cpp - Terrain strips
+
+   Tasks:
+   - Generate VBOs for all world geometry
+   - Batch geometry for efficiency
+   - Implement frustum culling with VBOs
+
+4. CONVERT ENTITY RENDERING (Week 3)
+   Files to convert:
+   - source/src/rendermodel.cpp - MD2/MD3 models
+   - source/src/entities.cpp - Entity rendering
+
+   Tasks:
+   - Convert model rendering to VBOs
+   - Implement skeletal animation in shaders
+   - Batch model rendering
+
+5. CONVERT EFFECTS RENDERING (Week 4)
+   Files to convert:
+   - source/src/renderparticles.cpp - Particle system
+   - source/src/shadow.cpp - Shadow rendering
+   - source/src/water.cpp - Water rendering
+
+   Tasks:
+   - Point sprites → instanced rendering
+   - Shadow mapping
+   - Water reflections/refractions
+
+6. CONVERT UI RENDERING (Week 4)
+   Files to convert:
+   - source/src/rendertext.cpp - Font rendering
+   - source/src/renderhud.cpp - HUD elements
+   - source/src/menus.cpp - Menu rendering
+
+   Tasks:
+   - 2D orthographic rendering with shaders
+   - Text atlas rendering
+   - UI batching
+
+Performance Targets:
+- 60 FPS at 1920x1080
+- < 1000 draw calls per frame
+- Efficient VBO usage
+- Minimize state changes
+
+================================================================================
+PHASE 5: INPUT HANDLING ADAPTATION
+================================================================================
+
+Priority: MEDIUM
+Estimated Time: 3-5 days
+
+Current Issue:
+- SDL2 event polling needs browser adaptation
+- Pointer lock required for FPS mouse control
+
+Files to Modify:
+- source/src/main.cpp (checkinput function)
+
+Required Changes:
+1. Add Emscripten pointer lock API
+   - emscripten_request_pointerlock()
+   - Handle pointer lock events
+
+2. Prevent default browser shortcuts
+   - Emscripten keyboard event callbacks
+   - Stop propagation for game keys
+
+3. Handle focus/blur events
+   - Pause game when window loses focus
+   - Resume when focus returns
+
+4. Test WASD movement + mouse look
+
+Success Criteria:
+- Mouse captured for FPS controls
+- WASD movement works
+- Mouse look works
+- No browser shortcuts interfere
+
+================================================================================
+PHASE 6: WEB AUDIO API IMPLEMENTATION
+================================================================================
+
+Priority: MEDIUM
+Estimated Time: 1 week
+
+Current Issue:
+- openal_wasm.cpp uses OpenAL stub (no actual audio)
+- Need Web Audio API implementation
+
+TEMPORARY STUBS CREATED (openal_wasm.cpp):
+- All OpenAL functions stubbed (no audio plays!)
+- source/sbuffer classes implemented but don't load audio
+- Emscripten provides OpenAL implementation, but needs proper setup
+
+Required Implementation:
+
+1. AUDIO CONTEXT SETUP
+   - Initialize Web Audio context
+   - Handle user gesture requirement
+   - Resume context on user interaction
+
+2. SOUND EFFECT PLAYBACK
+   - Load audio files (WAV, OGG)
+   - Decode to AudioBuffer
+   - Play via AudioBufferSourceNode
+   - Implement sound pooling
+
+3. 3D POSITIONAL AUDIO
+   - Use PannerNode for 3D audio
+   - Set listener position (camera)
+   - Set source positions (entities)
+   - Implement distance attenuation
+
+4. MUSIC STREAMING
+   File: source/src/oggstream.cpp
+   - Stream OGG files
+   - Use ScriptProcessorNode or AudioWorklet
+   - Implement looping
+
+Files to Replace:
+- source/src/openal_wasm.cpp (currently stub)
+- source/src/oggstream.cpp (may need adaptation)
+
+Success Criteria:
+- Sound effects play
+- 3D positional audio works
+- Music streams correctly
+- No audio glitches
+
+================================================================================
+PHASE 7: ASSET LOADING & OPTIMIZATION
+================================================================================
+
+Priority: LOW (after rendering works)
+Estimated Time: 3-5 days
+
+Current Issue:
+- --preload-file loads ALL assets at startup
+- Large initial download (~200MB)
+- Slow load time
+
+Current Setup:
+- All packages/ directory preloaded
+- Assets in Emscripten virtual filesystem
+
+Optimizations Needed:
+
+1. PROGRESSIVE LOADING
+   - Load essential assets first (1-2 maps, core textures)
+   - Lazy load additional content
+   - Show loading progress
+
+2. ASSET COMPRESSION
+   - Gzip/Brotli compression
+   - Texture compression (ETC1/DXT)
+   - Audio compression (already OGG)
+
+3. STREAMING ASSETS
+   - Load maps on demand
+   - Stream large textures
+   - Cache in IndexedDB
+
+4. REDUCE ASSET SIZE
+   - Optimize textures (resize, recompress)
+   - Remove unused assets
+   - Generate mipmaps on GPU
+
+Target Load Time: < 10 seconds on decent connection
+Target Asset Size: < 50MB initial, < 150MB total
+
+================================================================================
+PHASE 8: BOT MODE & OFFLINE GAMEPLAY
+================================================================================
+
+Priority: LOW (after core game works)
+Estimated Time: 3-5 days
+
+Current Status:
+- Embedded server compiled into WASM
+- Bot AI included (bot/*.cpp files)
+- localconnect() mode should work
+
+Testing Required:
+
+1. TEST BOT MODE STARTUP
+   Commands:
+   - /newgame 8 ac_complex (bot deathmatch)
+   - /addbot (add AI opponent)
+   - /botskill 75 (adjust difficulty)
+
+2. VERIFY EMBEDDED SERVER
+   - serverslice() runs each frame
+   - Game state updates
+   - Bot AI functions
+   - Score tracking
+
+3. TEST GAMEPLAY
+   - Player spawns correctly
+   - Can move/look/shoot
+   - Bots move and fight
+   - Collisions work
+   - Weapons function
+
+4. TEST MAPS
+   - Load different maps
+   - Verify all official maps work
+   - Test custom maps
+
+Success Criteria:
+- Playable single-player vs bots
+- All game modes work
+- Maps load correctly
+- No multiplayer needed
+
+================================================================================
+PHASE 9: POLISH & OPTIMIZATION
+================================================================================
+
+Priority: LOW (final phase)
+Estimated Time: 1-2 weeks
+
+Performance Optimization:
+1. Profile with Chrome DevTools
+2. Optimize VBO usage
+3. Reduce draw calls
+4. Optimize JavaScript <-> WASM calls
+5. Memory leak detection
+6. Reduce WASM binary size
+
+Browser Compatibility:
+1. Test Chrome/Edge (Chromium)
+2. Test Firefox
+3. Test Safari (may have WebGL issues)
+4. Fix compatibility issues
+5. Test on mobile (if feasible)
+
+UI/UX Improvements:
+1. Loading progress indicator
+2. Error handling and messages
+3. Fullscreen toggle button
+4. Settings accessible in-browser
+5. Save game state to IndexedDB
+6. Controls help screen
+
+Bug Fixes:
+1. Crash handling
+2. Memory leaks
+3. Rendering glitches
+4. Audio issues
+5. Input bugs
+6. Performance issues
+
+Success Criteria:
+- Stable, no crashes
+- 60 FPS maintained
+- Works in all major browsers
+- Good user experience
+- Professional quality
+
+================================================================================
+STUB IMPLEMENTATIONS THAT NEED PROPER IMPLEMENTATION
+================================================================================
+
+FILE: source/src/enet_stub.cpp
+Current State: All ENet functions stubbed for offline mode
+Future Work: If multiplayer desired, implement WebSocket bridge
+Priority: LOW (offline mode sufficient for initial release)
+
+Stubbed Functions:
+- enet_initialize() - returns success
+- enet_host_create() - returns dummy pointer
+- enet_host_service() - returns no events
+- enet_peer_send() - does nothing
+- enet_packet_create() - creates packet structure
+- enet_packet_destroy() - frees packet
+- enet_packet_resize() - resizes packet buffer
+- All other ENet functions stubbed
+
+Future Implementation (if multiplayer desired):
+1. Create WebSocket client wrapper
+2. Implement packet serialization
+3. Create WebSocket ↔ UDP proxy server
+4. Handle connection state
+5. Implement reliable/unreliable channels
+6. Test with real AssaultCube servers
+
+================================================================================
+
+FILE: source/src/client_wasm.cpp
+Current State: Client networking stubbed for offline mode
+Future Work: Implement if multiplayer desired
+
+Stubbed Functions:
+- connectserv() - prints "offline mode" message
+- disconnect() - no-op
+- sendpackettoserv() - routes to localclienttoserver()
+- addmsg() - message collection (FUNCTIONAL)
+- toserver() - echoes to console
+- getconnectedserverinfo() - returns offline server info
+- securemapcheck() - always returns true
+- canceldownloads - false flag
+- getmap() - prints "not available"
+- trydisconnect() - no-op
+- sendintro() - no-op
+
+Priority: LOW (offline mode sufficient)
+
+================================================================================
+
+FILE: source/src/openal_wasm.cpp
+Current State: OpenAL stubbed, no audio plays
+Future Work: PHASE 6 (HIGH PRIORITY after rendering)
+
+Stubbed Components:
+- source class - all methods stubbed
+- sbuffer class - load() returns success but doesn't load
+- bufferhashtable - functional but buffers empty
+- All alSource*() functions - Emscripten provides, but need setup
+- All alBuffer*() functions - Emscripten provides, but need setup
+
+Required Implementation:
+1. Initialize Web Audio context
+2. Implement proper audio loading
+3. Set up 3D audio system
+4. Test sound effects
+5. Test music streaming
+
+================================================================================
+
+FILE: source/src/gl_compat_stub.cpp
+Current State: ALL RENDERING STUBBED - NOTHING DRAWS!
+Future Work: PHASE 4 (CRITICAL - TOP PRIORITY)
+
+This is the BIGGEST remaining task!
+
+All OpenGL functions are empty stubs:
+- glBegin/glEnd - do nothing
+- glVertex*() - do nothing
+- glColor*() - do nothing
+- glTexCoord*() - do nothing
+- All matrix functions - do nothing
+- All rendering state - does nothing
+
+Result: Game will initialize but screen will be black!
+
+CRITICAL: Phase 4 WebGL conversion must happen before game is playable!
+
+================================================================================
+KNOWN LIMITATIONS (DOCUMENTED FOR FUTURE)
+================================================================================
+
+1. NO MULTIPLAYER
+   - Only offline/single-player mode
+   - No server browser
+   - No online gameplay
+   - Bot opponents only
+
+2. NO MAP DOWNLOADS
+   - All maps must be preloaded
+   - No HTTP map fetching
+   - No content streaming from servers
+
+3. NO DEMO RECORDING
+   - Demo recording disabled in offline mode
+   - Demo playback may work (untested)
+
+4. LIMITED AUDIO
+   - Currently no audio (Phase 6 needed)
+   - Web Audio has some limitations vs OpenAL
+   - May have latency issues
+
+5. RENDERING LIMITATIONS
+   - WebGL 1.0 has fewer features than OpenGL
+   - Some effects may need simplification
+   - Performance may be lower than native
+
+6. BROWSER LIMITATIONS
+   - Large initial download
+   - Memory limits (512MB)
+   - No raw UDP sockets
+   - Pointer lock may not work on all browsers
+   - Mobile support challenging
+
+================================================================================
+FILES CREATED DURING PORT (CUSTOM WASM FILES)
+================================================================================
+
+Build System:
+- source/src/Makefile.wasm (Emscripten build configuration)
+
+Stub Implementations:
+- source/src/enet_stub.cpp (networking stub, ~250 lines)
+- source/src/client_wasm.cpp (client stub, ~395 lines)
+- source/src/openal_wasm.cpp (audio stub, ~317 lines)
+- source/src/gl_compat_stub.cpp (OpenGL stub, ~200 lines)
+
+Documentation:
+- source/src/WASM_BUILD.md (technical build guide)
+- IMPLEMENTATION_PLAN.md (10-week implementation plan)
+- TODO.txt (this file)
+- PROGRESS_SUMMARY.md (to be created)
+
+All original AssaultCube source files remain unchanged!
+Custom files can be removed to revert to native build.
+
+================================================================================
+TESTING CHECKLIST (AFTER PHASES 3-4 COMPLETE)
+================================================================================
+
+Basic Functionality:
+[ ] Game initializes without crashing
+[ ] Main menu appears
+[ ] Can navigate menus
+[ ] Can start new game (/newgame command)
+[ ] Map loads and renders
+[ ] Player spawns in map
+[ ] Can move with WASD
+[ ] Can look with mouse
+[ ] Can shoot weapons
+[ ] HUD displays (health, ammo, etc.)
+[ ] Console works
+[ ] Settings can be changed
+
+Offline Gameplay:
+[ ] Embedded server starts
+[ ] Bot opponents spawn
+[ ] Bots move and fight
+[ ] Collisions work
+[ ] Weapons damage bots
+[ ] Player can die/respawn
+[ ] Score tracking works
+[ ] Different maps load
+[ ] Different game modes work
+
+Performance:
+[ ] Maintains 60 FPS at 1080p
+[ ] No memory leaks
+[ ] No browser freezing
+[ ] Audio doesn't glitch
+[ ] No visual artifacts
+
+Browser Compatibility:
+[ ] Works in Chrome
+[ ] Works in Firefox
+[ ] Works in Edge
+[ ] Works in Safari (best effort)
+
+================================================================================
+QUICK REFERENCE - NEXT STEPS
+================================================================================
+
+IMMEDIATE (to complete Phase 2 linking):
+1. Add glVertex3fv() to gl_compat_stub.cpp
+2. Add glGetTexImage() to gl_compat_stub.cpp
+3. Add writeservercfg(), writepcksourcecfg(), cleanupclient() to client_wasm.cpp
+4. Add refreshservers(), serverskey(), servmenu to client_wasm.cpp
+5. Add enet_crc32_inc to enet_stub.cpp
+6. Add urlparse::set() stub
+7. Recompile → should link successfully → produces .wasm + .html + .js files!
+
+NEXT (Phase 3 - after successful link):
+1. Convert main loop to emscripten_set_main_loop()
+2. Test that game initializes in browser
+3. Verify no crashes
+
+THEN (Phase 4 - rendering):
+1. Create shader system
+2. Convert rendergl.cpp to WebGL
+3. Test until something renders on screen
+4. Convert remaining rendering files
+5. Test until game is fully visible
+
+FINALLY (Phases 5-9):
+1. Fix input handling
+2. Implement Web Audio
+3. Optimize assets
+4. Test bot mode
+5. Polish and optimize
+
+================================================================================
+END OF TODO LIST
+================================================================================

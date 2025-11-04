@@ -239,8 +239,18 @@ extern "C" size_t enet_host_get_bytes_received(const ENetHost *host) {
     return 0;
 }
 
-// Note: enet_host_compress, enet_crc32, and enet_linked_version are defined in ENet headers
-// We use those existing implementations.
+// CRC32 functions (stub implementation for offline mode)
+extern "C" uint32_t enet_crc32(const ENetBuffer *buffers, size_t bufferCount) {
+    // Simple CRC32 stub - returns 0 in offline mode
+    return 0;
+}
+
+extern "C" void enet_crc32_inc(uint32_t *crc, uint8_t byte) {
+    // Incremental CRC32 stub for offline mode
+    // In real implementation, this would update CRC with new byte
+    // For offline mode, just leave CRC unchanged
+    // *crc stays the same
+}
 
 // Packet resize (stub)
 extern "C" int enet_packet_resize(ENetPacket *packet, size_t dataLength) {
@@ -253,4 +263,32 @@ extern "C" int enet_packet_resize(ENetPacket *packet, size_t dataLength) {
     packet->data = newData;
     packet->dataLength = dataLength;
     return 0;
+}
+
+// Socket functions (all stubbed for offline mode)
+typedef int ENetSocket;
+
+extern "C" ENetSocket enet_socket_create(int type) {
+    // No sockets in offline mode
+    return -1;
+}
+
+extern "C" int enet_socket_destroy(ENetSocket socket) {
+    // Nothing to destroy
+    return 0;
+}
+
+extern "C" int enet_socket_set_option(ENetSocket socket, int option, int value) {
+    // No socket options in offline mode
+    return -1;
+}
+
+extern "C" int enet_socket_receive(ENetSocket socket, ENetAddress *address, ENetBuffer *buffers, size_t bufferCount) {
+    // No data to receive in offline mode
+    return -1;
+}
+
+extern "C" int enet_socket_send(ENetSocket socket, const ENetAddress *address, const ENetBuffer *buffers, size_t bufferCount) {
+    // Can't send in offline mode
+    return -1;
 }

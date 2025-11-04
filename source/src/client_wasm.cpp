@@ -389,3 +389,91 @@ void sendintro()
 {
     // Intro already sent via localconnect
 }
+
+// Server configuration functions (not needed in offline mode)
+void writeservercfg()
+{
+    // Offline mode: no server config to write
+}
+
+void writepcksourcecfg()
+{
+    // Offline mode: no package source config to write
+}
+
+void cleanupclient()
+{
+    // Minimal cleanup for offline mode
+    // Most cleanup happens in main destructor sequence
+}
+
+// Server browser functions (disabled in offline mode)
+void refreshservers(void* menu, bool init)
+{
+    // Server browser not available in offline mode
+    conoutf("\\f3Server browser not available in offline mode");
+}
+
+bool serverskey(void* menu, int code, bool isdown)
+{
+    // Server browser keyboard handling not available
+    return false;
+}
+
+// Global server menu stub
+struct gmenu;
+gmenu *servmenu = NULL;
+
+// URL parser implementation for offline mode
+void urlparse::set(const char *url)
+{
+    // URL parsing not needed in offline mode
+    conoutf("\\f3URL parsing not available in offline WASM mode: %s", url ? url : "(null)");
+}
+
+// Additional menu stubs for server browser/search
+struct gmenu;
+gmenu *searchmenu = NULL;
+gmenu *serverinfomenu = NULL;
+
+bool serverinfokey(void* menu, int code, bool isdown)
+{
+    // Server info display not available in offline mode
+    return false;
+}
+
+// Auto-download stubs (not available in offline mode)
+void setupautodownload()
+{
+    // HTTP auto-download not available in offline WASM mode
+}
+
+void pollautodownloadresponse()
+{
+    // No downloads to poll in offline mode
+}
+
+// Master server control variable (already declared in cube.h as extern int)
+// We just need to define it here
+int msctrl = 0;
+
+// Package/content requirement check (offline mode)
+void requirepackage(int type, const char *name, const char *source)
+{
+    // Package management not available in offline WASM mode
+    conoutf("\\f3Package system not available in offline mode: %s", name ? name : "(null)");
+}
+
+// Network resolver (offline mode - always fails)
+bool resolverwait(const char *name, ENetAddress *address)
+{
+    // DNS resolution not available in offline mode
+    return false;
+}
+
+// Connect with timeout (offline mode - always fails)
+bool connectwithtimeout(int socket, const char *hostname, ENetAddress &address)
+{
+    // TCP connections not available in offline mode
+    return false;
+}
