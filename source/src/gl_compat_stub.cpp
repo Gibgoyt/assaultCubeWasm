@@ -87,7 +87,12 @@ void glNormal3f(float x, float y, float z) {
     // TODO Phase 4: Set normal
 }
 
-// Matrix stack stubs (will use manual matrix math)
+// Matrix mode and stack stubs (will use manual matrix math)
+void glMatrixMode(unsigned int mode) {
+    // TODO Phase 4: Track current matrix mode (GL_MODELVIEW, GL_PROJECTION, etc.)
+    // For now, just silently accept any mode
+}
+
 void glPushMatrix() {
     // TODO Phase 4: Manual matrix stack
 }

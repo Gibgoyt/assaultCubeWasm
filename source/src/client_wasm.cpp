@@ -490,3 +490,49 @@ int downloadpackages(bool force)
     conoutf("\\f3Package downloads not available in offline mode");
     return 0; // Return 0 to indicate no packages downloaded
 }
+
+// ============================================================================
+// MISSING COMMANDS FROM EXCLUDED FILES (serverbrowser.cpp, autodownload.cpp)
+// ============================================================================
+// These commands are called by config files but don't work in offline mode
+// We stub them out to prevent "unknown command" errors and runtime crashes
+
+// Secure maps management (from client.cpp lines 600-601)
+vector<char *> securemaps;
+
+COMMANDF(resetsecuremaps, "", () {
+    securemaps.deletearrays();
+});
+
+COMMANDF(securemap, "s", (char *map) {
+    if(map) securemaps.add(newstring(map));
+});
+
+// Favorite categories (from serverbrowser.cpp line 949-950)
+void addfavcategory(char *name)
+{
+    // Favorite categories not available in offline mode
+    // Just silently ignore to prevent config file errors
+}
+COMMAND(addfavcategory, "s");
+
+void listfavcats()
+{
+    // No favorite categories in offline mode
+}
+COMMAND(listfavcats, "");
+
+// Package server management (from autodownload.cpp line 52)
+void addpckserver(char *hostname, char *port)
+{
+    // Package servers not available in offline mode
+    // Silently ignore config file entries
+}
+COMMAND(addpckserver, "ss");
+
+// Search nickname (from serverbrowser.cpp line 736)
+void searchnickname(char *name)
+{
+    // Server search not available in offline mode
+}
+COMMAND(searchnickname, "s");

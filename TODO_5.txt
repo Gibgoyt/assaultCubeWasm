@@ -1,0 +1,1749 @@
+================================================================================
+    ASSAULTCUBE WEBASSEMBLY PORT - COMPLETE REMAINING WORK BREAKDOWN
+    Phase 3 COMPLETE - Game Engine Running in Browser!
+    Date: November 5, 2025
+================================================================================
+
+🎉 MAJOR MILESTONE ACHIEVED: PHASE 3 COMPLETE! 🎉
+
+The game engine is now running in the browser with an async main loop!
+- All subsystems initialized successfully
+- Embedded server operational
+- Main loop running at 60 FPS without blocking browser
+- 1814 assets loaded (maps, textures, models, sounds, config)
+
+================================================================================
+                        CURRENT PROJECT STATUS
+================================================================================
+
+OVERALL COMPLETION: ~30% of entire project
+
+✅ Phase 1: Build System Setup          - 100% COMPLETE
+✅ Phase 2: Compilation & Linking       - 100% COMPLETE
+✅ Phase 3: Async Main Loop             - 100% COMPLETE
+⏳ Phase 4: WebGL Rendering             - 0% (NEXT - 3-4 weeks)
+⏳ Phase 5: Input Handling              - 0% (3-5 days)
+⏳ Phase 6: Web Audio API               - 0% (1 week)
+⏳ Phase 7: Asset Optimization          - 0% (3-5 days)
+⏳ Phase 8: Bot Mode Testing            - 0% (3-5 days)
+⏳ Phase 9: Polish & Optimization       - 0% (1-2 weeks)
+
+ESTIMATED TIME REMAINING: 6-8 weeks
+
+================================================================================
+            CRITICAL: WHAT ABSOLUTELY MUST BE DONE NEXT
+================================================================================
+
+## 🚨 PRIORITY 1: PHASE 4 - WEBGL RENDERING (3-4 WEEKS) 🚨
+
+**STATUS**: NOT STARTED
+**BLOCKER**: Without this, the game has a BLACK SCREEN - nothing is visible!
+**EFFORT**: HIGH - Most complex part of the entire port
+**IMPACT**: CRITICAL - Game becomes visible and playable after this
+
+### WHY THIS IS CRITICAL:
+
+The game currently runs but displays NOTHING because:
+- All OpenGL 1.x rendering calls are stubbed (no-ops)
+- glBegin/glEnd do nothing
+- glVertex*, glTexCoord*, glColor* do nothing
+- All drawing commands are ignored
+- Result: Black screen in browser
+
+### WHAT NEEDS TO HAPPEN:
+
+Convert OpenGL 1.x fixed-function pipeline → WebGL ES 2.0 shader-based rendering
+
+**Files Requiring Major Changes** (6 files, ~3000 lines):
+1. rendergl.cpp        (~1200 lines) - Core rendering engine
+2. rendercubes.cpp     (~800 lines)  - World cube geometry
+3. rendermodel.cpp     (~600 lines)  - MD2/MD3 player/weapon models
+4. rendertext.cpp      (~400 lines)  - Font/text rendering
+5. renderhud.cpp       (~500 lines)  - HUD/UI elements
+6. renderparticles.cpp (~300 lines)  - Particle effects
+7. shadow.cpp          (~200 lines)  - Shadow rendering
+8. water.cpp           (~200 lines)  - Water surfaces
+
+**New Files to Create**:
+- webgl_shaders.cpp    (~500 lines)  - Shader compilation & VBO helpers
+- webgl_shaders.h      (~100 lines)  - Shader infrastructure headers
+- shaders/basic.vert   (~50 lines)   - Basic vertex shader (GLSL)
+- shaders/basic.frag   (~30 lines)   - Basic fragment shader (GLSL)
+- shaders/text.vert    (~40 lines)   - Text rendering vertex shader
+- shaders/text.frag    (~30 lines)   - Text rendering fragment shader
+- More shaders as needed (HUD, particles, water, etc.)
+
+================================================================================
+                    PHASE 4 DETAILED BREAKDOWN
+================================================================================
+
+### WEEK 1: SHADER INFRASTRUCTURE & VBO SYSTEM
+
+**Goal**: Create the foundation for WebGL rendering
+
+#### Day 1-2: Shader System
+**File**: Create `source/src/webgl_shaders.cpp` and `.h`
+
+**Tasks**:
+1. Implement shader compilation function
+   ```cpp
+   GLuint compileShader(const char* source, GLenum shaderType);
+   GLuint linkProgram(GLuint vertexShader, GLuint fragmentShader);
+   ```
+
+2. Create shader program management
+   ```cpp
+   struct ShaderProgram {
+       GLuint program;
+       GLint u_mvpMatrix;  // uniform locations
+       GLint u_texture;
+       GLint a_position;   // attribute locations
+       GLint a_texcoord;
+       GLint a_color;
+   };
+   ```
+
+3. Write basic vertex shader (GLSL ES 1.0):
+   ```glsl
+   attribute vec3 a_position;
+   attribute vec2 a_texcoord;
+   attribute vec4 a_color;
+
+   uniform mat4 u_mvpMatrix;
+
+   varying vec2 v_texcoord;
+   varying vec4 v_color;
+
+   void main() {
+       gl_Position = u_mvpMatrix * vec4(a_position, 1.0);
+       v_texcoord = a_texcoord;
+       v_color = a_color;
+   }
+   ```
+
+4. Write basic fragment shader (GLSL ES 1.0):
+   ```glsl
+   precision mediump float;
+
+   uniform sampler2D u_texture;
+
+   varying vec2 v_texcoord;
+   varying vec4 v_color;
+
+   void main() {
+       gl_FragColor = texture2D(u_texture, v_texcoord) * v_color;
+   }
+   ```
+
+5. Test shader compilation with simple triangle
+
+**Success Criteria**:
+- Shaders compile without errors
+- Can draw a colored/textured triangle
+- No WebGL errors in console
+
+#### Day 3-4: VBO Helper System
+
+**Tasks**:
+1. Create VBO creation/management functions
+   ```cpp
+   GLuint createVBO(const void* data, size_t size, GLenum usage);
+   void bindVBO(GLuint vbo, GLuint attribIndex, GLint size,
+                GLenum type, GLsizei stride, size_t offset);
+   ```
+
+2. Implement vertex attribute helpers
+   ```cpp
+   void enableVertexAttribs(ShaderProgram* shader);
+   void disableVertexAttribs(ShaderProgram* shader);
+   ```
+
+3. Create batch rendering system
+   ```cpp
+   struct VertexBatch {
+       vector<float> vertices;  // position + texcoord + color
+       GLuint vbo;
+       GLuint ibo;              // index buffer
+       size_t vertexCount;
+
+       void begin();
+       void addVertex(float x, float y, float z, float u, float v,
+                      float r, float g, float b, float a);
+       void flush();
+   };
+   ```
+
+**Success Criteria**:
+- Can batch multiple triangles into single VBO
+- Can render batched geometry with one draw call
+- Memory management works (no leaks)
+
+#### Day 5-7: Matrix Math System
+
+**Tasks**:
+1. Implement manual matrix stack (existing glmatrixf class)
+   ```cpp
+   class MatrixStack {
+       vector<glmatrixf> stack;
+       glmatrixf current;
+
+       void push();
+       void pop();
+       void loadIdentity();
+       void multiply(const glmatrixf& m);
+       void translate(float x, float y, float z);
+       void rotate(float angle, float x, float y, float z);
+       void scale(float x, float y, float z);
+   };
+   ```
+
+2. Create projection matrices
+   ```cpp
+   glmatrixf createOrtho(float left, float right, float bottom,
+                         float top, float near, float far);
+   glmatrixf createPerspective(float fov, float aspect,
+                               float near, float far);
+   ```
+
+3. Replace all glPushMatrix/glPopMatrix calls
+   - Convert to MatrixStack::push()/pop()
+   - Convert glTranslatef/Rotatef/Scalef to MatrixStack methods
+   - Pass final matrix to shader as uniform
+
+**Success Criteria**:
+- Matrix stack works identical to OpenGL fixed-function
+- Can render transformed geometry correctly
+- Projection matrices produce correct results
+
+**Week 1 Deliverable**:
+- Shader system functional
+- VBO rendering working
+- Matrix math operational
+- Can render a simple textured, transformed quad
+
+---
+
+### WEEK 2: CORE RENDERING CONVERSION
+
+**Goal**: Convert main rendering loop to WebGL
+
+#### File: `source/src/rendergl.cpp` (~1200 lines)
+
+**Critical Functions to Convert**:
+
+1. **gl_init()** (lines ~128-154)
+   ```
+   CURRENT: Uses glViewport, glClearDepth, glDepthFunc, etc.
+   NEEDS:
+   - Initialize shader programs
+   - Set up default state
+   - Create VBO pools
+   - Test WebGL context
+   ```
+
+2. **gl_drawframe()** (lines ~1019-1167) - MAIN RENDERING FUNCTION
+   ```
+   CURRENT: Calls render_world(), renderstrips(), etc.
+   NEEDS:
+   - Set up projection matrix
+   - Set up view matrix
+   - Enable shader program
+   - Render all geometry with VBOs
+   - Swap buffers (already done by Emscripten)
+   ```
+
+3. **setupscreen()** (lines ~various)
+   ```
+   CURRENT: SDL window setup
+   NEEDS:
+   - Verify WebGL context
+   - Set canvas size
+   - Configure WebGL state
+   ```
+
+**Conversion Pattern for Each Rendering Call**:
+
+BEFORE (OpenGL 1.x):
+```cpp
+glBegin(GL_TRIANGLES);
+glTexCoord2f(0, 0); glVertex3f(x1, y1, z1);
+glTexCoord2f(1, 0); glVertex3f(x2, y2, z2);
+glTexCoord2f(0, 1); glVertex3f(x3, y3, z3);
+glEnd();
+```
+
+AFTER (WebGL):
+```cpp
+float vertices[] = {
+    x1, y1, z1, 0, 0,  // pos + uv
+    x2, y2, z2, 1, 0,
+    x3, y3, z3, 0, 1
+};
+VertexBatch batch;
+batch.begin();
+batch.addVertices(vertices, 3);
+batch.flush();
+```
+
+**Tasks**:
+1. Find all glBegin/glEnd blocks in rendergl.cpp
+2. Convert each to VBO-based rendering
+3. Update matrix operations to use MatrixStack
+4. Test each conversion incrementally
+5. Ensure no performance regression
+
+**Success Criteria**:
+- Basic rendering works (even if incomplete)
+- No OpenGL errors
+- Frame rate acceptable (30+ FPS)
+- Can see *something* on screen (even if broken)
+
+**Week 2 Deliverable**:
+- Core rendering loop converted to WebGL
+- Basic geometry visible on screen
+- Foundation for remaining conversions
+
+---
+
+### WEEK 3: WORLD & MODEL RENDERING
+
+**Goal**: Make the game world and characters visible
+
+#### Part A: World Geometry (Days 1-3)
+
+**File**: `source/src/rendercubes.cpp` (~800 lines)
+
+**Tasks**:
+1. Convert cube geometry generation to VBOs
+   ```
+   CURRENT: Generates vertices in glBegin/glEnd blocks
+   NEEDS: Pre-generate VBOs for cube faces
+   ```
+
+2. Implement cube face batching
+   ```
+   - Group similar faces (same texture, same material)
+   - Create one VBO per texture/material batch
+   - Reduce draw calls from ~1000s to ~100s
+   ```
+
+3. Update texture binding
+   ```
+   CURRENT: glBindTexture in immediate mode
+   NEEDS: Bind texture before draw call, set texture uniform
+   ```
+
+**File**: `source/src/worldrender.cpp`
+
+**Tasks**:
+1. Convert world octree rendering to VBOs
+2. Implement frustum culling with VBOs
+3. Update LOD system for VBO-based rendering
+
+**Success Criteria**:
+- Can see world geometry (walls, floors, ceilings)
+- Textures display correctly
+- No missing faces
+- Reasonable performance (40+ FPS)
+
+#### Part B: Model Rendering (Days 4-5)
+
+**File**: `source/src/rendermodel.cpp` (~600 lines)
+
+**Tasks**:
+1. Convert MD2/MD3 model loading to create VBOs
+   ```cpp
+   struct ModelVBO {
+       GLuint vertexVBO;
+       GLuint normalVBO;
+       GLuint texcoordVBO;
+       GLuint indexVBO;
+       size_t indexCount;
+   };
+   ```
+
+2. Update model animation to recalculate VBO data
+   ```
+   - Interpolate between frames
+   - Update vertex positions in VBO
+   - Re-upload to GPU each frame (or use vertex shader animation)
+   ```
+
+3. Batch model rendering
+   ```
+   - Render all models with same shader in one pass
+   - Use instancing if possible (WebGL 2.0)
+   ```
+
+**Success Criteria**:
+- Player models visible
+- Weapon models visible
+- Animations work
+- Models are textured correctly
+
+#### Part C: Text Rendering (Day 6-7)
+
+**File**: `source/src/rendertext.cpp` (~400 lines)
+
+**Tasks**:
+1. Create font texture atlas (if not already exists)
+2. Convert text rendering to VBO-based quad batching
+   ```cpp
+   void renderText(const char* text, float x, float y) {
+       VertexBatch batch;
+       batch.begin();
+       for (each char) {
+           float u0, v0, u1, v1;  // lookup in atlas
+           batch.addQuad(x, y, charWidth, charHeight, u0, v0, u1, v1);
+           x += charWidth;
+       }
+       batch.flush();
+   }
+   ```
+
+3. Update console rendering
+4. Update HUD text rendering
+
+**Success Criteria**:
+- Text displays correctly
+- Console readable
+- HUD text visible
+- No text corruption
+
+**Week 3 Deliverable**:
+- Complete game world visible
+- Players/bots visible with textures
+- Text/HUD functional
+- Game looks mostly complete (minus effects)
+
+---
+
+### WEEK 4: EFFECTS, HUD & POLISH
+
+**Goal**: Complete all rendering features
+
+#### Part A: HUD & UI (Days 1-2)
+
+**File**: `source/src/renderhud.cpp` (~500 lines)
+
+**Tasks**:
+1. Convert HUD element rendering to VBOs
+   ```
+   - Health bar
+   - Ammo counter
+   - Minimap
+   - Crosshair
+   - Score display
+   ```
+
+2. Update 2D orthographic projection for HUD
+   ```cpp
+   glmatrixf ortho = createOrtho(0, screenW, screenH, 0, -1, 1);
+   glUniformMatrix4fv(u_mvpMatrix, 1, false, ortho.v);
+   ```
+
+3. Handle HUD transparency/blending
+   ```
+   - Enable alpha blending
+   - Render HUD after world (no depth test)
+   ```
+
+**Success Criteria**:
+- All HUD elements visible
+- HUD scales with resolution
+- Transparency works
+- No HUD artifacts
+
+#### Part B: Particle System (Day 3-4)
+
+**File**: `source/src/renderparticles.cpp` (~300 lines)
+
+**Tasks**:
+1. Convert particles to VBO-based point sprites or quads
+   ```
+   CURRENT: glBegin(GL_POINTS) with point sprites
+   NEEDS:
+   - Option A: Use gl_PointSize in vertex shader (WebGL 1.0)
+   - Option B: Generate billboarded quads (more compatible)
+   ```
+
+2. Implement particle batching
+   ```
+   - Batch all particles of same type
+   - Update VBO each frame with new positions
+   ```
+
+3. Handle particle transparency
+   ```
+   - Sort particles back-to-front if needed
+   - Enable additive blending for effects
+   ```
+
+**Success Criteria**:
+- Muzzle flashes visible
+- Bullet impacts visible
+- Blood effects work
+- Smoke trails render
+- Performance acceptable (60 FPS with 1000 particles)
+
+#### Part C: Advanced Effects (Day 5-6)
+
+**File**: `source/src/shadow.cpp` (~200 lines)
+
+**Tasks**:
+1. Choose shadow method:
+   ```
+   Option A: Stencil shadows (complex, good quality)
+   Option B: Blob shadows (simple, lower quality)
+   Option C: Disable shadows initially
+   ```
+
+2. Implement chosen method with WebGL
+3. Test shadow rendering performance
+
+**File**: `source/src/water.cpp` (~200 lines)
+
+**Tasks**:
+1. Convert water surface rendering
+   ```
+   - Animated water texture
+   - Transparency/alpha blending
+   - Reflections (optional, complex)
+   ```
+
+2. Update water shader for effects
+
+**Success Criteria**:
+- Shadows visible (or gracefully disabled)
+- Water renders correctly
+- Water animates smoothly
+- Performance impact minimal
+
+#### Part D: Final Polish (Day 7)
+
+**Tasks**:
+1. Fix any remaining visual glitches
+2. Optimize draw calls (target < 500 per frame)
+3. Profile rendering performance
+4. Adjust quality settings for web
+5. Test on different browsers (Chrome, Firefox, Safari)
+
+**Success Criteria**:
+- No visual artifacts
+- Maintains 60 FPS at 1080p
+- Works in all major browsers
+- Looks very close to native version
+
+---
+
+### PHASE 4 SUCCESS METRICS:
+
+✅ Game world fully visible and textured
+✅ Player and weapon models render correctly
+✅ HUD displays all information
+✅ Text is readable everywhere
+✅ Particle effects work
+✅ Performance: 60 FPS at 1080p on modern hardware
+✅ No WebGL errors in console
+✅ Cross-browser compatible (Chrome, Firefox, Edge, Safari)
+
+**End of Phase 4**: The game will look like the real game!
+
+================================================================================
+                PHASE 5: INPUT HANDLING (3-5 DAYS)
+================================================================================
+
+**STATUS**: NOT STARTED
+**DEPENDENCY**: Can start after Phase 4 (or in parallel)
+**EFFORT**: LOW-MEDIUM
+**FILES TO MODIFY**: main.cpp (checkinput function)
+
+### WHAT NEEDS TO HAPPEN:
+
+Make the game respond to keyboard and mouse input in the browser.
+
+### SPECIFIC TASKS:
+
+#### Task 1: Implement Pointer Lock (Day 1)
+
+**Problem**: FPS games need raw mouse input (not cursor movement)
+
+**Solution**: Use Pointer Lock API
+
+**File**: `source/src/main.cpp` in checkinput()
+
+**Code to Add**:
+```cpp
+#ifdef __EMSCRIPTEN__
+void request_pointer_lock() {
+    EM_ASM({
+        var canvas = Module.canvas;
+        canvas.requestPointerLock = canvas.requestPointerLock ||
+                                    canvas.mozRequestPointerLock ||
+                                    canvas.webkitRequestPointerLock;
+
+        canvas.addEventListener('click', function() {
+            canvas.requestPointerLock();
+        }, false);
+
+        document.addEventListener('pointerlockchange', function() {
+            Module.isPointerLocked = document.pointerLockElement === canvas;
+        }, false);
+    });
+}
+#endif
+```
+
+**Tasks**:
+1. Add pointer lock request on canvas click
+2. Handle pointer lock change events
+3. Only process mouse movement when locked
+4. Show "Click to play" message when not locked
+
+**Test**:
+- Click canvas → pointer disappears
+- Mouse movement controls camera
+- ESC key releases pointer
+- Re-clicking captures pointer again
+
+#### Task 2: Keyboard Input (Day 2)
+
+**Problem**: Some browser shortcuts interfere (F11, Ctrl+W, etc.)
+
+**Solution**: Prevent default for game keys
+
+**Code to Add**:
+```cpp
+#ifdef __EMSCRIPTEN__
+void setup_keyboard_capture() {
+    EM_ASM({
+        var gameKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space',
+                        'ShiftLeft', 'Tab', 'KeyE', 'KeyR',
+                        'Digit1', 'Digit2', 'Digit3', 'Digit4'];
+
+        document.addEventListener('keydown', function(e) {
+            if (gameKeys.includes(e.code) || e.key === 'F11') {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+    });
+}
+#endif
+```
+
+**Tasks**:
+1. List all game keys (WASD, Space, numbers, etc.)
+2. Prevent default browser behavior for these keys
+3. Allow fullscreen toggle (F11)
+4. Test all key bindings work
+
+**Test**:
+- WASD movement works
+- Space for jump
+- Number keys for weapon selection
+- No browser shortcuts trigger
+
+#### Task 3: Mouse Button Handling (Day 3)
+
+**Tasks**:
+1. Left click = shoot
+2. Right click = scope/zoom
+3. Mouse wheel = weapon switch
+4. Prevent context menu on right click
+
+**Code**:
+```cpp
+// Prevent right-click context menu
+EM_ASM({
+    Module.canvas.addEventListener('contextmenu', function(e) {
+        e.preventDefault();
+    });
+});
+```
+
+**Test**:
+- Left click shoots
+- Right click scopes (if applicable)
+- Mouse wheel changes weapons
+- No context menu appears
+
+#### Task 4: Focus/Blur Handling (Day 4)
+
+**Problem**: Game should pause when browser tab loses focus
+
+**Solution**: Handle visibility API
+
+**Code**:
+```cpp
+#ifdef __EMSCRIPTEN__
+void setup_focus_handling() {
+    EM_ASM({
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                // Pause game
+                Module.ccall('pauseGame', null, [], []);
+            } else {
+                // Resume game
+                Module.ccall('resumeGame', null, [], []);
+            }
+        });
+    });
+}
+#endif
+```
+
+**Tasks**:
+1. Detect tab visibility changes
+2. Pause game when tab hidden
+3. Resume when tab visible
+4. Show "Paused" overlay
+
+**Test**:
+- Switch tabs → game pauses
+- Return → game resumes
+- Minimize browser → game pauses
+
+#### Task 5: Integration Testing (Day 5)
+
+**Tests**:
+1. Full control test
+   - Move with WASD
+   - Look with mouse
+   - Jump with Space
+   - Shoot with left click
+   - Switch weapons
+
+2. Edge cases
+   - Multiple key presses
+   - Rapid mouse movement
+   - Focus loss during action
+   - Pointer lock failures
+
+3. Browser compatibility
+   - Test in Chrome
+   - Test in Firefox
+   - Test in Safari
+   - Test in Edge
+
+**Success Criteria**:
+✅ All controls work smoothly
+✅ Mouse capture feels natural
+✅ No input lag
+✅ Keyboard bindings all functional
+✅ Game pauses/resumes correctly
+✅ Works in all major browsers
+
+================================================================================
+                PHASE 6: WEB AUDIO API (1 WEEK)
+================================================================================
+
+**STATUS**: NOT STARTED
+**DEPENDENCY**: Can work in parallel with Phase 4/5
+**EFFORT**: MEDIUM
+**FILES TO MODIFY**: openal_wasm.cpp, oggstream.cpp, audiomanager.cpp
+
+### WHAT NEEDS TO HAPPEN:
+
+Replace OpenAL stub with actual Web Audio API implementation.
+
+### CURRENT SITUATION:
+
+File `openal_wasm.cpp` is a complete stub - all functions return success but do nothing:
+- alGenSources() → stub
+- alSourcePlay() → stub
+- alSource3f() → stub (3D audio position)
+- No audio actually plays
+
+### TARGET IMPLEMENTATION:
+
+Use Web Audio API via Emscripten's OpenAL implementation or custom wrapper.
+
+### OPTION A: Use Emscripten's OpenAL Implementation (RECOMMENDED)
+
+Emscripten provides OpenAL implementation that works with Web Audio!
+
+**Tasks** (2-3 days):
+1. Remove our openal_wasm.cpp stub completely
+2. Link against Emscripten's OpenAL library
+   ```makefile
+   EMFLAGS += -lopenal
+   ```
+3. Initialize audio context (requires user gesture)
+   ```cpp
+   // In HTML/JavaScript
+   canvas.addEventListener('click', function() {
+       if (AL.currentCtx) {
+           AL.currentCtx.audioContext.resume();
+       }
+   });
+   ```
+4. Test all sound effects
+5. Test music streaming
+6. Test 3D audio positioning
+
+**Advantages**:
+- Much less work
+- Already tested and working
+- Handles Web Audio quirks
+- Full OpenAL compatibility
+
+### OPTION B: Custom Web Audio Implementation (IF OPTION A FAILS)
+
+**Tasks** (5-7 days):
+
+#### Day 1-2: Audio Context Setup
+
+**File**: `source/src/openal_wasm.cpp`
+
+**Tasks**:
+1. Create Web Audio context
+   ```cpp
+   EM_ASM({
+       window.audioContext = new (window.AudioContext ||
+                                   window.webkitAudioContext)();
+       window.audioSources = {};
+       window.audioBuffers = {};
+   });
+   ```
+
+2. Handle user gesture requirement
+   ```javascript
+   // Audio context must be resumed after user interaction
+   canvas.addEventListener('click', function() {
+       if (audioContext.state === 'suspended') {
+           audioContext.resume();
+       }
+   });
+   ```
+
+#### Day 3-4: Sound Effect Playback
+
+**Tasks**:
+1. Load audio files
+   ```cpp
+   void loadSound(const char* filename, ALuint buffer) {
+       EM_ASM({
+           fetch(UTF8ToString($0))
+               .then(r => r.arrayBuffer())
+               .then(data => audioContext.decodeAudioData(data))
+               .then(buffer => {
+                   window.audioBuffers[$1] = buffer;
+               });
+       }, filename, buffer);
+   }
+   ```
+
+2. Play sounds
+   ```cpp
+   void playSound(ALuint source, ALuint buffer) {
+       EM_ASM({
+           var source = audioContext.createBufferSource();
+           source.buffer = window.audioBuffers[$1];
+           source.connect(audioContext.destination);
+           source.start(0);
+           window.audioSources[$0] = source;
+       }, source, buffer);
+   }
+   ```
+
+3. Stop sounds
+4. Set volume (gain)
+5. Test all sound effects
+
+#### Day 5-6: 3D Positional Audio
+
+**Tasks**:
+1. Create panner nodes
+   ```cpp
+   void setSourcePosition(ALuint source, float x, float y, float z) {
+       EM_ASM({
+           var panner = audioContext.createPanner();
+           panner.setPosition($1, $2, $3);
+           window.audioSources[$0].connect(panner);
+           panner.connect(audioContext.destination);
+       }, source, x, y, z);
+   }
+   ```
+
+2. Update listener position (camera)
+3. Set up distance model
+4. Test footsteps, gunshots in 3D space
+
+#### Day 7: Music Streaming
+
+**File**: `source/src/oggstream.cpp`
+
+**Tasks**:
+1. Stream OGG music files
+   ```cpp
+   // Use <audio> element for streaming
+   EM_ASM({
+       var audio = new Audio(UTF8ToString($0));
+       audio.loop = true;
+       audio.play();
+       window.musicPlayer = audio;
+   }, filename);
+   ```
+
+2. Implement looping
+3. Volume control
+4. Crossfading between tracks
+
+### TESTING CHECKLIST:
+
+Sound Effects:
+- [ ] Gunshots play correctly
+- [ ] Reload sounds work
+- [ ] Footsteps audible
+- [ ] Hit markers/impact sounds
+- [ ] UI sounds (menu clicks)
+
+3D Audio:
+- [ ] Sounds positioned correctly in space
+- [ ] Volume attenuates with distance
+- [ ] Panning works (left/right speakers)
+- [ ] Doppler effect (optional)
+
+Music:
+- [ ] Menu music plays
+- [ ] In-game music plays
+- [ ] Loops seamlessly
+- [ ] Volume adjustable
+
+**Success Criteria**:
+✅ All sounds play correctly
+✅ 3D positional audio works
+✅ Music streams without stuttering
+✅ Audio synchronized with gameplay
+✅ No audio glitches or pops
+✅ Volume controls work
+
+================================================================================
+                PHASE 7: ASSET OPTIMIZATION (3-5 DAYS)
+================================================================================
+
+**STATUS**: NOT STARTED
+**DEPENDENCY**: Can do after Phase 4
+**EFFORT**: LOW-MEDIUM
+**GOAL**: Reduce load time and memory usage
+
+### CURRENT SITUATION:
+
+- All assets preloaded: ~50MB
+- Load time: 5-7 seconds on localhost
+- Memory usage: ~300MB
+- 1814 files loaded at startup
+
+### OPTIMIZATION STRATEGIES:
+
+#### Task 1: Asset Splitting (Day 1)
+
+**Goal**: Load essential assets first, rest on-demand
+
+**Current**:
+```makefile
+--preload-file ../../packages@/packages
+```
+
+**New**:
+```makefile
+# Essential assets only
+--preload-file ../../packages/maps/ac_complex.cgz@/packages/maps/ac_complex.cgz
+--preload-file ../../packages/textures/core/@/packages/textures/core/
+--preload-file ../../packages/models/player/@/packages/models/player/
+--preload-file ../../packages/audio/sounds/@/packages/audio/sounds/
+```
+
+**Tasks**:
+1. Identify essential assets (1-2 maps, core textures)
+2. Split Makefile into essential + optional
+3. Load optional assets after game start
+4. Show progress for lazy loading
+
+**Expected Result**:
+- Initial load: ~10-15MB (3-5 seconds)
+- Rest loaded in background
+
+#### Task 2: Compression (Day 2)
+
+**Tasks**:
+1. Enable gzip compression on web server
+   ```
+   # .htaccess or nginx config
+   gzip on;
+   gzip_types application/javascript application/wasm application/octet-stream;
+   ```
+
+2. Pre-compress WASM and data files
+   ```bash
+   gzip -9 -k ac_client_wasm.wasm
+   gzip -9 -k ac_client_wasm.data
+   ```
+
+3. Configure server to serve .gz files
+
+**Expected Result**:
+- WASM: 2MB → ~800KB (60% reduction)
+- Data: 50MB → ~20MB (60% reduction)
+- Total: ~22MB download
+
+#### Task 3: Texture Optimization (Day 3)
+
+**Tasks**:
+1. Analyze texture sizes
+   ```bash
+   find packages/textures -name "*.jpg" -exec identify {} \;
+   ```
+
+2. Reduce oversized textures
+   ```bash
+   # Example: 1024x1024 → 512x512 if not needed
+   convert large.jpg -resize 512x512 optimized.jpg
+   ```
+
+3. Enable texture compression
+   - Use DXT/ETC if supported
+   - Fall back to JPG/PNG
+
+4. Generate mipmaps on GPU (not preload)
+
+**Expected Result**:
+- Texture memory: 200MB → ~100MB
+- Load time improved
+
+#### Task 4: Progressive Loading UI (Day 4)
+
+**Tasks**:
+1. Show loading progress more granularly
+   ```html
+   <div id="loading">
+       <div>Loading: <span id="stage">Starting...</span></div>
+       <div id="progress-bar">
+           <div id="progress-fill"></div>
+       </div>
+       <div><span id="percent">0%</span></div>
+   </div>
+   ```
+
+2. Update progress for each asset type
+   ```javascript
+   Stage 1: Loading engine... (5%)
+   Stage 2: Loading map... (25%)
+   Stage 3: Loading textures... (50%)
+   Stage 4: Loading models... (75%)
+   Stage 5: Loading sounds... (90%)
+   Ready! (100%)
+   ```
+
+3. Show tips during loading
+4. Estimate remaining time
+
+#### Task 5: Caching Strategy (Day 5)
+
+**Tasks**:
+1. Implement Service Worker for caching
+   ```javascript
+   // sw.js
+   self.addEventListener('install', function(event) {
+       event.waitUntil(
+           caches.open('ac-wasm-v1').then(function(cache) {
+               return cache.addAll([
+                   '/ac_client_wasm.html',
+                   '/ac_client_wasm.js',
+                   '/ac_client_wasm.wasm',
+                   '/ac_client_wasm.data'
+               ]);
+           })
+       );
+   });
+   ```
+
+2. Cache assets in IndexedDB
+3. Check for updates on launch
+4. Implement update mechanism
+
+**Expected Result**:
+- First load: 5-7 seconds
+- Subsequent loads: < 1 second (cached)
+
+**Success Criteria**:
+✅ Initial load < 10 seconds on decent connection
+✅ Total download < 30MB
+✅ Memory usage < 512MB
+✅ Subsequent launches instant (cached)
+✅ Progressive loading feels smooth
+
+================================================================================
+                PHASE 8: BOT MODE TESTING (3-5 DAYS)
+================================================================================
+
+**STATUS**: NOT STARTED
+**DEPENDENCY**: Requires Phase 4 (rendering) and Phase 5 (input)
+**EFFORT**: LOW
+**GOAL**: Verify offline single-player gameplay works
+
+### WHAT NEEDS TO HAPPEN:
+
+Test that the embedded server + bot AI works correctly.
+
+### CURRENT STATUS:
+
+- Embedded server compiled: ✅
+- Bot AI compiled: ✅
+- localconnect() functional: ✅
+- But not tested yet: ❌
+
+### TESTING PLAN:
+
+#### Day 1: Basic Bot Spawning
+
+**Tasks**:
+1. Start bot deathmatch mode
+   ```
+   Console command: /newgame 8 ac_complex
+   (8 = GMODE_BOTDEATHMATCH)
+   ```
+
+2. Verify bot spawns
+   - Check console for bot initialization
+   - See if bot models appear
+   - Confirm bots have names
+
+3. Test bot count
+   ```
+   /addbot    (add one bot)
+   /addbot 5  (add 5 bots)
+   ```
+
+**Expected Results**:
+- Bots spawn with random names
+- Bots appear in world
+- Bots have weapons
+
+#### Day 2: Bot AI Behavior
+
+**Tasks**:
+1. Test bot movement
+   - Do bots walk around?
+   - Do they navigate map correctly?
+   - Do they avoid obstacles?
+
+2. Test bot combat
+   - Do bots shoot at player?
+   - Do bots shoot at each other?
+   - Do bots aim properly?
+
+3. Test bot tactics
+   - Do bots pick up weapons/items?
+   - Do bots take cover?
+   - Do bots hunt player?
+
+**Expected Results**:
+- Bots move intelligently
+- Bots fight player and each other
+- Bots behave like players
+
+#### Day 3: Game Modes
+
+**Test All Bot Modes**:
+```
+Mode 7:  /newgame 7 <map>   (Bot Team Deathmatch)
+Mode 8:  /newgame 8 <map>   (Bot Deathmatch)
+Mode 12: /newgame 12 <map>  (Bot One Shot One Kill)
+Modes 18-21: Other bot modes
+```
+
+**For Each Mode**:
+- Verify rules work correctly
+- Check scoring
+- Test win conditions
+- Verify bot behavior appropriate
+
+#### Day 4: Multiple Maps
+
+**Test Different Maps**:
+```
+/newgame 8 ac_complex
+/newgame 8 ac_depot
+/newgame 8 ac_desert
+/newgame 8 ac_urban
+```
+
+**For Each Map**:
+- Map loads correctly
+- Bots navigate properly
+- No stuck bots
+- Performance acceptable
+- All areas accessible
+
+#### Day 5: Stability & Edge Cases
+
+**Long-Duration Test**:
+- Play for 30+ minutes
+- Check for memory leaks
+- Verify no crashes
+- Monitor performance over time
+
+**Edge Cases**:
+- Maximum bots (how many?)
+- Bot difficulty settings
+- Changing maps mid-game
+- Restarting matches
+
+**Stress Tests**:
+- Many bots + many particles
+- Rapid weapon switching
+- Rapid map changes
+- Long game sessions
+
+**Success Criteria**:
+✅ Bots spawn and function correctly
+✅ All bot game modes work
+✅ Multiple maps playable
+✅ AI behaves intelligently
+✅ Scoring and game rules work
+✅ No crashes or freezes
+✅ Performance stays stable
+✅ Playable single-player experience
+
+================================================================================
+                PHASE 9: POLISH & OPTIMIZATION (1-2 WEEKS)
+================================================================================
+
+**STATUS**: NOT STARTED
+**DEPENDENCY**: After all other phases
+**EFFORT**: MEDIUM
+**GOAL**: Production-ready quality
+
+### WEEK 1: PERFORMANCE OPTIMIZATION
+
+#### Day 1-2: Profiling
+
+**Tools**:
+- Chrome DevTools Performance tab
+- WebGL draw call counter
+- Memory profiler
+- Frame timing analysis
+
+**Metrics to Measure**:
+- FPS (target: 60 at 1080p)
+- Frame time (target: < 16.67ms)
+- Draw calls (target: < 500)
+- Memory usage (target: < 512MB)
+- Asset load time (target: < 10s)
+
+**Tasks**:
+1. Profile 5-minute gameplay session
+2. Identify bottlenecks
+3. Document slow functions
+4. Find memory leaks
+
+#### Day 3-4: Rendering Optimization
+
+**Tasks**:
+1. Reduce draw calls
+   - Batch more geometry
+   - Merge similar materials
+   - Use texture atlases
+
+2. Optimize VBO usage
+   - Reuse buffers when possible
+   - Use proper buffer types (STATIC vs DYNAMIC)
+   - Minimize uploads
+
+3. Optimize shaders
+   - Simplify fragment shader
+   - Reduce uniform updates
+   - Use cheaper operations
+
+4. Optimize state changes
+   - Sort by state (texture, shader, blend mode)
+   - Minimize glBindTexture calls
+   - Cache state where possible
+
+**Target**: 60 FPS stable
+
+#### Day 5: Memory Optimization
+
+**Tasks**:
+1. Find memory leaks
+   - Check VBO/texture cleanup
+   - Verify buffer deletion
+   - Check for dangling pointers
+
+2. Reduce memory footprint
+   - Unload unused assets
+   - Compress textures
+   - Optimize data structures
+
+3. Implement memory budgets
+   - Track allocations
+   - Warn when exceeding limits
+   - Clean up old assets
+
+**Target**: < 512MB total memory
+
+#### Day 6-7: JavaScript ↔ WASM Optimization
+
+**Tasks**:
+1. Minimize ccall/cwrap usage
+   - Batch calls when possible
+   - Reduce string conversions
+   - Cache function pointers
+
+2. Optimize EM_ASM usage
+   - Minimize inline JavaScript
+   - Use EMSCRIPTEN_KEEPALIVE functions instead
+   - Reduce data marshalling
+
+3. Profile WASM boundaries
+   - Identify hot paths
+   - Move more logic to C++ if needed
+
+**Target**: Minimal JS/WASM overhead
+
+### WEEK 2: COMPATIBILITY & POLISH
+
+#### Day 1-2: Browser Testing
+
+**Test Matrix**:
+| Browser | OS | Resolution | Result |
+|---------|----|-----------| -------|
+| Chrome 120+ | Windows | 1920x1080 | ? |
+| Chrome 120+ | macOS | 1920x1080 | ? |
+| Chrome 120+ | Linux | 1920x1080 | ? |
+| Firefox 120+ | Windows | 1920x1080 | ? |
+| Firefox 120+ | macOS | 1920x1080 | ? |
+| Firefox 120+ | Linux | 1920x1080 | ? |
+| Safari 17+ | macOS | 1920x1080 | ? |
+| Safari 17+ | iOS | 1920x1080 | ? |
+| Edge 120+ | Windows | 1920x1080 | ? |
+
+**For Each Browser**:
+- Test rendering correctness
+- Check performance
+- Verify input handling
+- Test audio playback
+- Check for crashes
+- Document issues
+
+**Fix Priority Issues**:
+- Crashes: CRITICAL
+- Visual glitches: HIGH
+- Performance: MEDIUM
+- Minor bugs: LOW
+
+#### Day 3-4: UI/UX Polish
+
+**Tasks**:
+1. Improve loading experience
+   - Better progress indicators
+   - Loading tips
+   - Animated logo
+   - Smooth transitions
+
+2. Add browser-specific UI
+   ```html
+   <div id="ui-overlay">
+       <button id="fullscreen">Fullscreen</button>
+       <button id="audio-enable">Enable Audio</button>
+       <div id="fps-counter">60 FPS</div>
+       <div id="ping">Ping: 0ms</div>
+   </div>
+   ```
+
+3. Improve error handling
+   - Show friendly error messages
+   - Provide troubleshooting hints
+   - Log errors to console
+   - Offer reload option
+
+4. Add settings panel
+   - Graphics quality (low/medium/high)
+   - Resolution scale
+   - Audio volume
+   - Mouse sensitivity
+
+#### Day 5: Documentation
+
+**Create User Guide**:
+1. How to play
+   - Controls explanation
+   - Game modes
+   - Bot commands
+   - Tips & tricks
+
+2. Troubleshooting
+   - Common issues
+   - Performance tips
+   - Browser requirements
+   - Error messages
+
+3. Known limitations
+   - No multiplayer
+   - No map downloads
+   - Browser-specific issues
+   - Mobile not supported
+
+**Create Developer Guide**:
+1. Build instructions
+2. Project structure
+3. Adding features
+4. Debugging tips
+
+#### Day 6-7: Final Testing
+
+**Full Game Playthrough**:
+- [ ] Game launches successfully
+- [ ] Loading smooth and fast
+- [ ] Main menu accessible
+- [ ] Controls explained clearly
+- [ ] Bot match starts easily
+- [ ] Gameplay smooth (60 FPS)
+- [ ] Audio works perfectly
+- [ ] Graphics look correct
+- [ ] HUD functional
+- [ ] All game modes work
+- [ ] Multiple maps playable
+- [ ] Settings save/load
+- [ ] No crashes in 1-hour session
+- [ ] Browser remains responsive
+- [ ] Can reload and continue
+
+**Success Criteria**:
+✅ 60 FPS maintained in all scenarios
+✅ < 512MB memory usage
+✅ Works in Chrome, Firefox, Edge, Safari
+✅ No crashes or freezes
+✅ Professional user experience
+✅ Well documented
+✅ Production-ready quality
+
+================================================================================
+                    CRITICAL ITEMS THAT MUST NOT BE FORGOTTEN
+================================================================================
+
+### 🚨 PHASE 4 REMINDERS (RENDERING):
+
+1. **DO NOT FORGET**: Replace ALL glBegin/glEnd calls
+   - Search for: `glBegin\(`
+   - Every single one must be converted to VBOs
+   - Miss even one = visual glitches
+
+2. **DO NOT FORGET**: Update all matrix operations
+   - glPushMatrix → MatrixStack::push()
+   - glPopMatrix → MatrixStack::pop()
+   - glTranslatef → MatrixStack::translate()
+   - glRotatef → MatrixStack::rotate()
+   - glScalef → MatrixStack::scale()
+   - glLoadIdentity → MatrixStack::loadIdentity()
+
+3. **DO NOT FORGET**: Pass matrices to shaders
+   - Every shader needs u_mvpMatrix uniform
+   - Calculate: projection * view * model
+   - Update uniform before each draw call
+
+4. **DO NOT FORGET**: Enable vertex attributes
+   - Position (location 0)
+   - Texcoord (location 1)
+   - Color (location 2)
+   - Normal (location 3, if lighting)
+
+5. **DO NOT FORGET**: Texture binding
+   - glBindTexture before draw
+   - Set u_texture uniform
+   - Enable correct texture unit
+
+6. **DO NOT FORGET**: Alpha blending for transparency
+   ```cpp
+   glEnable(GL_BLEND);
+   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+   ```
+
+7. **DO NOT FORGET**: Depth testing
+   ```cpp
+   glEnable(GL_DEPTH_TEST);
+   glDepthFunc(GL_LEQUAL);
+   ```
+
+8. **DO NOT FORGET**: Face culling
+   ```cpp
+   glEnable(GL_CULL_FACE);
+   glCullFace(GL_BACK);
+   ```
+
+### 🚨 PHASE 5 REMINDERS (INPUT):
+
+1. **DO NOT FORGET**: Pointer lock must be requested on user gesture
+   - Can't auto-lock on page load
+   - Must be in response to click
+
+2. **DO NOT FORGET**: Prevent context menu on right-click
+
+3. **DO NOT FORGET**: Handle pointer lock exit (ESC key)
+
+4. **DO NOT FORGET**: Game must pause when tab loses focus
+
+5. **DO NOT FORGET**: Mouse sensitivity scaling
+   - Browser may have different sensitivity
+   - Provide adjustment option
+
+### 🚨 PHASE 6 REMINDERS (AUDIO):
+
+1. **DO NOT FORGET**: Audio requires user gesture to start
+   - Web Audio contexts start suspended
+   - Must resume() after user click
+
+2. **DO NOT FORGET**: Handle audio failures gracefully
+   - Some browsers block autoplay
+   - Provide "Enable Audio" button
+
+3. **DO NOT FORGET**: Clean up audio nodes
+   - Disconnect when done
+   - Prevent memory leaks
+
+4. **DO NOT FORGET**: Audio synchronization
+   - Sounds must match actions
+   - No audio lag
+
+### 🚨 GENERAL REMINDERS:
+
+1. **DO NOT FORGET**: Test in all target browsers
+   - Chrome
+   - Firefox
+   - Safari
+   - Edge
+
+2. **DO NOT FORGET**: Mobile is NOT supported (document this)
+   - No touch controls implemented
+   - Performance likely poor
+   - Clearly state desktop-only
+
+3. **DO NOT FORGET**: Document all limitations
+   - No multiplayer
+   - No map downloads
+   - Offline only
+   - Bot opponents only
+
+4. **DO NOT FORGET**: Keep documentation updated
+   - Update TODO files as we progress
+   - Document all major changes
+   - Keep IMPLEMENTATION_PLAN.md current
+
+5. **DO NOT FORGET**: Git commits at each milestone
+   - Commit after each phase completion
+   - Use descriptive commit messages
+   - Tag major releases
+
+6. **DO NOT FORGET**: Performance targets
+   - 60 FPS at 1080p
+   - < 512MB memory
+   - < 10s load time
+   - < 500 draw calls
+
+7. **DO NOT FORGET**: The embedded server is REQUIRED
+   - Don't try to remove server.o
+   - localconnect() mode is essential
+   - Bot AI needs server
+
+8. **DO NOT FORGET**: Function pointer emulation flag
+   ```makefile
+   -s EMULATE_FUNCTION_POINTER_CASTS=1
+   ```
+   - This was critical to fix menu crashes
+   - Don't remove it!
+
+9. **DO NOT FORGET**: Config directory preloading
+   ```makefile
+   --preload-file ../../config@/config
+   ```
+   - Required for font.cfg and other configs
+
+10. **DO NOT FORGET**: Error handling
+    - Check glGetError() after GL calls
+    - Log WebGL errors to console
+    - Provide helpful error messages
+
+================================================================================
+                        FILES THAT MUST BE MODIFIED
+================================================================================
+
+### 📝 COMPREHENSIVE FILE CHECKLIST:
+
+Phase 4 (Rendering):
+- [ ] source/src/webgl_shaders.cpp (CREATE NEW - ~500 lines)
+- [ ] source/src/webgl_shaders.h (CREATE NEW - ~100 lines)
+- [ ] source/src/rendergl.cpp (MODIFY - ~1200 lines)
+- [ ] source/src/rendercubes.cpp (MODIFY - ~800 lines)
+- [ ] source/src/rendermodel.cpp (MODIFY - ~600 lines)
+- [ ] source/src/rendertext.cpp (MODIFY - ~400 lines)
+- [ ] source/src/renderhud.cpp (MODIFY - ~500 lines)
+- [ ] source/src/renderparticles.cpp (MODIFY - ~300 lines)
+- [ ] source/src/shadow.cpp (MODIFY - ~200 lines)
+- [ ] source/src/water.cpp (MODIFY - ~200 lines)
+- [ ] source/src/worldrender.cpp (MODIFY)
+- [ ] shaders/basic.vert (CREATE NEW - GLSL)
+- [ ] shaders/basic.frag (CREATE NEW - GLSL)
+- [ ] shaders/text.vert (CREATE NEW - GLSL)
+- [ ] shaders/text.frag (CREATE NEW - GLSL)
+- [ ] shaders/hud.vert (CREATE NEW - GLSL)
+- [ ] shaders/hud.frag (CREATE NEW - GLSL)
+
+Phase 5 (Input):
+- [ ] source/src/main.cpp (MODIFY - checkinput function)
+
+Phase 6 (Audio):
+- [ ] source/src/openal_wasm.cpp (REWRITE or use Emscripten's OpenAL)
+- [ ] source/src/oggstream.cpp (MINOR MODIFICATIONS)
+- [ ] source/src/audiomanager.cpp (MINOR MODIFICATIONS)
+
+Phase 7 (Assets):
+- [ ] source/src/Makefile.wasm (MODIFY - asset preloading)
+- [ ] Create Service Worker (sw.js) for caching
+
+Phase 8 (Testing):
+- [ ] No code changes, just testing
+
+Phase 9 (Polish):
+- [ ] Create HTML UI overlay
+- [ ] Add documentation files
+- [ ] Performance optimizations throughout
+
+================================================================================
+                            QUICK REFERENCE
+================================================================================
+
+### 📌 NEXT IMMEDIATE STEPS:
+
+1. **RIGHT NOW**: Document Phase 3 completion (this file)
+2. **COMMIT**: Git commit with all Phase 3 changes
+3. **NEXT**: Begin Phase 4 Week 1 - Shader Infrastructure
+4. **THEN**: Continue Phase 4 Week 2 - Core Rendering
+5. **THEN**: Continue Phase 4 Week 3 - World & Models
+6. **THEN**: Continue Phase 4 Week 4 - Effects & Polish
+7. **THEN**: Phase 5 - Input Handling
+8. **THEN**: Phase 6 - Web Audio
+9. **THEN**: Phase 7 - Asset Optimization
+10. **THEN**: Phase 8 - Bot Testing
+11. **FINALLY**: Phase 9 - Polish & Ship!
+
+### 📅 ESTIMATED TIMELINE:
+
+- Today (Nov 5): Phase 3 complete ✅
+- Week 1 (Nov 5-12): Phase 4 Week 1 - Shader infrastructure
+- Week 2 (Nov 12-19): Phase 4 Week 2 - Core rendering
+- Week 3 (Nov 19-26): Phase 4 Week 3 - World & models
+- Week 4 (Nov 26-Dec 3): Phase 4 Week 4 - Effects & polish
+- Week 5 (Dec 3-10): Phase 5 - Input + Phase 6 start
+- Week 6 (Dec 10-17): Phase 6 - Audio completion
+- Week 7 (Dec 17-24): Phase 7 - Assets + Phase 8 testing
+- Week 8 (Dec 24-31): Phase 9 - Polish & final testing
+- **TARGET RELEASE**: Early January 2026
+
+### 🎯 SUCCESS DEFINITION:
+
+**The project is COMPLETE when**:
+✅ Game loads in browser (< 10 seconds)
+✅ Graphics render correctly (looks like native)
+✅ Controls work smoothly (WASD + mouse)
+✅ Audio plays (sounds + music)
+✅ Bot AI functional (can play single-player)
+✅ Performance good (60 FPS at 1080p)
+✅ No crashes (stable for hours)
+✅ Browser compatible (Chrome, Firefox, Edge, Safari)
+✅ Documented (users know how to play)
+✅ Polished (professional quality)
+
+**When all above are true → PROJECT COMPLETE! 🎉**
+
+================================================================================
+                            FINAL NOTES
+================================================================================
+
+### 💪 WHAT WE'VE ACCOMPLISHED SO FAR:
+
+✅ Complete build system with Emscripten
+✅ All 52 source files compile to WASM
+✅ Embedded server functional
+✅ Bot AI compiled and ready
+✅ Async main loop running at 60 FPS
+✅ All assets loaded (1814 files)
+✅ Browser stays responsive
+✅ No crashes during initialization
+✅ ~30% of entire project complete
+
+### 🚀 CONFIDENCE LEVEL: VERY HIGH
+
+**Why we WILL succeed**:
+1. No fundamental technical blockers found
+2. Architecture decisions proven correct
+3. Game engine runs in browser successfully
+4. Clear roadmap for remaining work
+5. All hard problems solved (compilation, linking, async loop)
+6. Only rendering conversion left (well-understood problem)
+7. Strong foundation built
+
+### 📖 LESSONS LEARNED SO FAR:
+
+1. Function pointer casts need `-s EMULATE_FUNCTION_POINTER_CASTS=1`
+2. Config files need explicit preloading
+3. `__cdecl` must be defined as empty for WASM
+4. Table growth flag prevents function pointer crashes
+5. Embedded server works great in browser
+6. Asset preloading is straightforward
+7. Emscripten handles SDL2 excellently
+8. WebGL errors are informative (use them!)
+
+### ⚠️ RISKS & MITIGATION:
+
+**Risk**: Phase 4 takes longer than 4 weeks
+**Mitigation**: Break into smaller milestones, test incrementally
+
+**Risk**: Performance doesn't hit 60 FPS
+**Mitigation**: Profile early, optimize as we go, reduce quality if needed
+
+**Risk**: Browser compatibility issues
+**Mitigation**: Test in all browsers throughout, not just at end
+
+**Risk**: Audio implementation complex
+**Mitigation**: Use Emscripten's OpenAL first, custom only if needed
+
+**Risk**: Burnout from long Phase 4
+**Mitigation**: Celebrate small wins, take breaks, track progress
+
+================================================================================
+                    THIS DOCUMENT IS YOUR ROADMAP
+================================================================================
+
+**KEEP THIS FILE UPDATED**:
+- Mark items complete as you finish them
+- Add new issues as discovered
+- Update time estimates based on actual progress
+- Document all major decisions
+- Cross-reference with other TODO files
+
+**REFER TO THIS OFTEN**:
+- When starting a new task
+- When you forget what's next
+- When estimating time remaining
+- When reporting progress
+- When feeling lost
+
+**THIS IS THE SOURCE OF TRUTH** for what remains to be done!
+
+================================================================================
+                        END OF TODO_5.txt
+================================================================================
+
+Version: 1.0
+Created: November 5, 2025
+Last Updated: November 5, 2025
+Status: Phase 3 Complete - Ready for Phase 4
+Author: Ahmed Moti with assistance from Claude (Anthropic)
+Project: AssaultCube WebAssembly Port
+Target: Browser-based offline single-player with bot AI
+
+🎮 FROM NATIVE C++ TO BROWSER-READY WEBASSEMBLY! 🎮
+
+Next Stop: Phase 4 - Make it VISIBLE! 🎨

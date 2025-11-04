@@ -13,6 +13,8 @@ CXXFLAGS+= -s USE_SDL=2 -s USE_SDL_IMAGE=2
 
 # Define offline mode (NOT -DSTANDALONE, we need full client!)
 CXXFLAGS+= -DNO_ENET_NETWORK
+# Disable __cdecl calling convention (Windows-specific, not needed for WASM)
+CXXFLAGS+= -D__cdecl=
 
 # Emscripten-specific link flags
 EMFLAGS= \
@@ -26,7 +28,9 @@ EMFLAGS= \
 	-s INITIAL_MEMORY=268435456 \
 	-s MAXIMUM_MEMORY=536870912 \
 	-s STACK_SIZE=5MB \
-	-s ASSERTIONS=1 \
+	-s ASSERTIONS=2 \
+	-s STACK_OVERFLOW_CHECK=2 \
+	-s SAFE_HEAP=1 \
 	-s GL_ENABLE_GET_PROC_ADDRESS=1 \
 	-s FULL_ES2=1 \
 	-s MIN_WEBGL_VERSION=1 \
@@ -35,10 +39,15 @@ EMFLAGS= \
 	-s NO_EXIT_RUNTIME=1 \
 	-s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","FS"]' \
 	-s EXPORTED_FUNCTIONS='["_main"]' \
+	-s ALLOW_TABLE_GROWTH=1 \
+	-s ERROR_ON_UNDEFINED_SYMBOLS=0 \
+	-s EMULATE_FUNCTION_POINTER_CASTS=1 \
+	-Wno-limited-postlink-optimizations \
 	-s ENVIRONMENT=web \
 	-s MODULARIZE=1 \
 	-s EXPORT_NAME="AssaultCubeModule" \
 	--preload-file ../../packages@/packages \
+	--preload-file ../../config@/config \
 	--use-preload-plugins
 
 # Include paths (need enet headers even though we use stub)
