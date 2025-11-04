@@ -217,6 +217,16 @@ void glFogfv(unsigned int pname, const float *params) {
     // Fog done in shader
 }
 
+// Texture environment functions (legacy texture combiners)
+void glTexEnvi(unsigned int target, unsigned int pname, int param) {
+    // TODO Phase 4: Texture environment will be handled in fragment shader
+    // Modern approach: use uniforms and shader combinations instead
+}
+
+void glTexEnvfv(unsigned int target, unsigned int pname, const float *params) {
+    // TODO Phase 4: Texture environment color/params in shader
+}
+
 } // extern "C"
 
 // Note: These are temporary stubs only!

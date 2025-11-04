@@ -266,19 +266,18 @@ extern "C" int enet_packet_resize(ENetPacket *packet, size_t dataLength) {
 }
 
 // Socket functions (all stubbed for offline mode)
-typedef int ENetSocket;
+// Note: ENetSocket is defined in enet.h, no need to redefine
 
-extern "C" ENetSocket enet_socket_create(int type) {
+extern "C" ENetSocket enet_socket_create(ENetSocketType type) {
     // No sockets in offline mode
-    return -1;
+    return (ENetSocket)-1;
 }
 
-extern "C" int enet_socket_destroy(ENetSocket socket) {
-    // Nothing to destroy
-    return 0;
+extern "C" void enet_socket_destroy(ENetSocket socket) {
+    // Nothing to destroy in offline mode
 }
 
-extern "C" int enet_socket_set_option(ENetSocket socket, int option, int value) {
+extern "C" int enet_socket_set_option(ENetSocket socket, ENetSocketOption option, int value) {
     // No socket options in offline mode
     return -1;
 }
@@ -291,4 +290,16 @@ extern "C" int enet_socket_receive(ENetSocket socket, ENetAddress *address, ENet
 extern "C" int enet_socket_send(ENetSocket socket, const ENetAddress *address, const ENetBuffer *buffers, size_t bufferCount) {
     // Can't send in offline mode
     return -1;
+}
+
+// Socket set selection (offline mode stub)
+extern "C" int enet_socketset_select(ENetSocket maxSocket, ENetSocketSet *readSet, ENetSocketSet *writeSet, enet_uint32 timeout) {
+    // No socket I/O in offline mode
+    return 0;
+}
+
+// Host check events (offline mode stub)
+extern "C" int enet_host_check_events(ENetHost *host, ENetEvent *event) {
+    // No events in offline mode
+    return 0;
 }

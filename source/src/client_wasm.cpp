@@ -457,11 +457,16 @@ void pollautodownloadresponse()
 // We just need to define it here
 int msctrl = 0;
 
+// Autodownload flag (declared in protos.h as extern int)
+// 0 = no download in progress (offline mode always 0)
+int autodownload = 0;
+
 // Package/content requirement check (offline mode)
-void requirepackage(int type, const char *name, const char *source)
+bool requirepackage(int type, const char *name, const char *source)
 {
     // Package management not available in offline WASM mode
     conoutf("\\f3Package system not available in offline mode: %s", name ? name : "(null)");
+    return false; // Indicate package not available in offline mode
 }
 
 // Network resolver (offline mode - always fails)
@@ -472,8 +477,16 @@ bool resolverwait(const char *name, ENetAddress *address)
 }
 
 // Connect with timeout (offline mode - always fails)
-bool connectwithtimeout(int socket, const char *hostname, ENetAddress &address)
+int connectwithtimeout(int socket, const char *hostname, ENetAddress &address)
 {
     // TCP connections not available in offline mode
-    return false;
+    return -1; // Return error code (connection failed)
+}
+
+// Download packages function (offline mode - always disabled)
+int downloadpackages(bool force)
+{
+    // Package downloading not available in offline WASM mode
+    conoutf("\\f3Package downloads not available in offline mode");
+    return 0; // Return 0 to indicate no packages downloaded
 }

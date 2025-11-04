@@ -112,7 +112,13 @@ default: wasm_client
 # Build WebAssembly client
 wasm_client: $(WASM_CLIENT_OBJS)
 	@echo "Linking WebAssembly client..."
-	$(CXX) $(CLIENT_CXXFLAGS) -o $(OUTPUT_HTML) $(WASM_CLIENT_OBJS) $(EMFLAGS)
+	$(CXX) $(CLIENT_CXXFLAGS) -o $(OUTPUT_JS) $(WASM_CLIENT_OBJS) $(EMFLAGS)
+	@echo "Generating HTML wrapper..."
+	@echo '<!DOCTYPE html>' > $(OUTPUT_HTML)
+	@echo '<html><head><meta charset="utf-8"><title>AssaultCube WASM</title></head>' >> $(OUTPUT_HTML)
+	@echo '<body><canvas id="canvas"></canvas><script>' >> $(OUTPUT_HTML)
+	@echo 'var Module = { canvas: document.getElementById("canvas") };' >> $(OUTPUT_HTML)
+	@echo '</script><script src="ac_client_wasm.js"></script></body></html>' >> $(OUTPUT_HTML)
 	@echo ""
 	@echo "==================================================================="
 	@echo "WebAssembly build complete!"
