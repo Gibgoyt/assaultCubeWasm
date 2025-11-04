@@ -1,0 +1,183 @@
+# AssaultCube WebAssembly Build Configuration
+# For offline single-player mode with embedded server + bot AI
+
+# Use Emscripten compiler
+CXX=em++
+CC=emcc
+
+# Optimization flags
+CXXFLAGS=-O3 -Wall -fsigned-char
+
+# Emscripten SDL2 flags (needed for compilation)
+CXXFLAGS+= -s USE_SDL=2 -s USE_SDL_IMAGE=2
+
+# Define offline mode (NOT -DSTANDALONE, we need full client!)
+CXXFLAGS+= -DNO_ENET_NETWORK
+
+# Emscripten-specific link flags
+EMFLAGS= \
+	-s WASM=1 \
+	-s USE_SDL=2 \
+	-s USE_SDL_IMAGE=2 \
+	-s SDL2_IMAGE_FORMATS='["png","jpg"]' \
+	-s USE_ZLIB=1 \
+	-s USE_VORBIS=1 \
+	-s ALLOW_MEMORY_GROWTH=1 \
+	-s INITIAL_MEMORY=268435456 \
+	-s MAXIMUM_MEMORY=536870912 \
+	-s STACK_SIZE=5MB \
+	-s ASSERTIONS=1 \
+	-s GL_ENABLE_GET_PROC_ADDRESS=1 \
+	-s FULL_ES2=1 \
+	-s MIN_WEBGL_VERSION=1 \
+	-s MAX_WEBGL_VERSION=2 \
+	-s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","FS"]' \
+	-s EXPORTED_FUNCTIONS='["_main"]' \
+	-s ENVIRONMENT=web \
+	-s MODULARIZE=1 \
+	-s EXPORT_NAME="AssaultCubeModule" \
+	--preload-file ../../packages@/packages \
+	--use-preload-plugins
+
+# Include paths (need enet headers even though we use stub)
+INCLUDES= -I. -Ibot -I../enet/include
+
+# Combined flags for client objects
+CLIENT_CXXFLAGS= $(CXXFLAGS) $(INCLUDES)
+
+# WebAssembly Client Objects (excluding network-heavy components)
+WASM_CLIENT_OBJS= \
+	crypto.o \
+	audiomanager.o \
+	clientgame.o \
+	clients2c.o \
+	command.o \
+	console.o \
+	docs.o \
+	editing.o \
+	entities.o \
+	log.o \
+	main.o \
+	menus.o \
+	oggstream.o \
+	openal_wasm.o \
+	packetqueue.o \
+	physics.o \
+	protocol.o \
+	rendercubes.o \
+	rendergl.o \
+	renderhud.o \
+	rendermodel.o \
+	renderparticles.o \
+	rendertext.o \
+	rndmap.o \
+	scoreboard.o \
+	serverms.o \
+	server.o \
+	shadow.o \
+	soundlocation.o \
+	soundscheduler.o \
+	stream.o \
+	texture.o \
+	tools.o \
+	water.o \
+	weapon.o \
+	wizard.o \
+	world.o \
+	worldio.o \
+	worldlight.o \
+	worldocull.o \
+	worldrender.o \
+	zip.o \
+	bot/bot.o \
+	bot/botmanager.o \
+	bot/bot_ai.o \
+	bot/bot_util.o \
+	bot/bot_waypoint.o \
+	bot/ac_bot.o \
+	bot/ac_bot_ai.o \
+	client_wasm.o \
+	enet_stub.o \
+	gl_compat_stub.o
+
+# Output files
+OUTPUT_HTML=../../ac_client_wasm.html
+OUTPUT_JS=../../ac_client_wasm.js
+OUTPUT_WASM=../../ac_client_wasm.wasm
+OUTPUT_DATA=../../ac_client_wasm.data
+
+# Default target
+default: wasm_client
+
+# Build WebAssembly client
+wasm_client: $(WASM_CLIENT_OBJS)
+	@echo "Linking WebAssembly client..."
+	$(CXX) $(CLIENT_CXXFLAGS) -o $(OUTPUT_HTML) $(WASM_CLIENT_OBJS) $(EMFLAGS)
+	@echo ""
+	@echo "==================================================================="
+	@echo "WebAssembly build complete!"
+	@echo "==================================================================="
+	@echo "Output files:"
+	@echo "  - HTML: $(OUTPUT_HTML)"
+	@echo "  - JavaScript: $(OUTPUT_JS)"
+	@echo "  - WebAssembly: $(OUTPUT_WASM)"
+	@echo "  - Assets: $(OUTPUT_DATA)"
+	@echo ""
+	@echo "To test, run a local web server:"
+	@echo "  cd ../.."
+	@echo "  python3 -m http.server 8080"
+	@echo "Then open: http://localhost:8080/ac_client_wasm.html"
+	@echo "==================================================================="
+
+# Special compilation rules
+rendermodel.o: rendermodel.cpp
+	$(CXX) $(CLIENT_CXXFLAGS) -fno-strict-aliasing -c -o $@ $<
+
+# OpenAL WebAssembly stub (to be replaced with Web Audio API)
+openal_wasm.o: openal_wasm.cpp
+	$(CXX) $(CLIENT_CXXFLAGS) -c -o $@ $<
+
+# Client stub for offline mode
+client_wasm.o: client_wasm.cpp
+	$(CXX) $(CLIENT_CXXFLAGS) -c -o $@ $<
+
+# ENet stub for offline mode
+enet_stub.o: enet_stub.cpp
+	$(CXX) $(CLIENT_CXXFLAGS) -c -o $@ $<
+
+# Generic rule for .cpp -> .o
+%.o: %.cpp
+	$(CXX) $(CLIENT_CXXFLAGS) -c -o $@ $<
+
+# Bot objects
+bot/%.o: bot/%.cpp
+	@mkdir -p bot
+	$(CXX) $(CLIENT_CXXFLAGS) -c -o $@ $<
+
+# Clean build artifacts
+clean:
+	rm -f $(WASM_CLIENT_OBJS)
+	rm -f $(OUTPUT_HTML) $(OUTPUT_JS) $(OUTPUT_WASM) $(OUTPUT_DATA)
+	rm -f *.o bot/*.o
+	@echo "Clean complete"
+
+# Help target
+help:
+	@echo "AssaultCube WebAssembly Build System"
+	@echo ""
+	@echo "Targets:"
+	@echo "  wasm_client  - Build WebAssembly client (default)"
+	@echo "  clean        - Remove build artifacts"
+	@echo "  help         - Show this help message"
+	@echo ""
+	@echo "Requirements:"
+	@echo "  - Emscripten SDK (emcc/em++ in PATH)"
+	@echo "  - SDL2, SDL2_image ports (via Emscripten)"
+	@echo ""
+	@echo "Build options:"
+	@echo "  Optimization: -O3 (release)"
+	@echo "  Memory: 256MB initial, 512MB max"
+	@echo "  WebGL: 1.0 minimum, 2.0 supported"
+	@echo "  Mode: Offline single-player with bots"
+
+.PHONY: default wasm_client clean help
