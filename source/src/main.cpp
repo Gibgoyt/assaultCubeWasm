@@ -2,6 +2,14 @@
 
 #include "cube.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include <emscripten/html5.h>
+#endif
+
+// Global variables for main loop (needed for Emscripten async execution)
+static bool onceauthed = true;
+
 void cleanup(char *msg)         // single program exit point;
 {
     if(clientlogfile) clientlogfile->fflush();
@@ -1205,6 +1213,95 @@ void sanitychecks()
 
 #define DEFAULTPROFILEPATH "profile"
 
+// Main loop iteration function for Emscripten async execution
+void main_loop_iteration()
+{
+    static int frames = 0;
+    static float fps = 10.0f;
+    int millis = SDL_GetTicks() - clockrealbase;
+    if(clockfix) millis = int(millis*(double(clockerror)/1000000));
+    millis += clockvirtbase;
+    if(millis<totalmillis) millis = totalmillis;
+    limitfps(millis, totalmillis);
+    int elapsed = millis-totalmillis;
+    entropy_add_byte(elapsed);
+    if(multiplayer(NULL))
+    {
+        if(ispaused) curtime = 0;
+        else curtime = elapsed;
+    }
+    else
+    {
+        static int timeerr = 0;
+        int scaledtime = elapsed*gamespeed + timeerr;
+        curtime = scaledtime/100;
+        timeerr = scaledtime%100;
+        if(!watchingdemo) skipmillis = 0;
+        if(skipmillis && watchingdemo)
+        {
+            int skipmillisnow = skipmillis > 5000 ? skipmillis - 5000 : min(1000, skipmillis);
+            curtime += skipmillisnow;
+            skipmillis -= skipmillisnow;
+        }
+        if(paused) curtime = 0;
+    }
+    lastmillis += curtime;
+    totalmillis = millis;
+
+    checkinput();
+
+    if(lastmillis) updateworld(curtime, lastmillis);
+
+    if(needsautoscreenshot) showscores(true);
+
+    serverslice(0);
+
+    if(elapsed) fps = (1000.0f/elapsed+fps*10)/11; // avoid DIV-by-0
+    frames++;
+
+    audiomgr.updateaudio();
+
+    computeraytable(camera1->o.x, camera1->o.y, dynfov());
+    if(frames>3 && !minimized)
+    {
+        gl_drawframe(screenw, screenh, fps<lowfps ? fps/lowfps : (fps>highfps ? fps/highfps : 1.0f), fps, elapsed);
+        if(frames>4) SDL_GL_SwapWindow(screen);
+    }
+
+    if(needsautoscreenshot)
+    {
+        showscores(true);
+        // draw again after swapping buffers, to make sure menu is captured
+        // in the screenshot regardless of which frame buffer is current
+        if(!minimized)
+        {
+            gl_drawframe(screenw, screenh, fps<lowfps ? fps/lowfps : (fps>highfps ? fps/highfps : 1.0f), fps, elapsed);
+        }
+        addsleep(0, "screenshot");
+        needsautoscreenshot = false;
+    }
+#ifdef _DEBUG
+    if(millis>lastflush+60000) { fflush(stdout); lastflush = millis; }
+#endif
+    pollautodownloadresponse();
+    extern void afterauth();
+    if(onceauthed && sk)
+    {
+        onceauthed = false;
+        afterauth();
+    }
+}
+
+#ifdef __EMSCRIPTEN__
+// Graceful shutdown handler for browser page unload
+const char* emscripten_exit_handler(int eventType, const void *reserved, void *userData)
+{
+    conoutf("\f3Browser page closing, cleaning up...");
+    cleanup(NULL);  // Clean shutdown
+    return "AssaultCube is closing...";  // Message shown to user
+}
+#endif
+
 int main(int argc, char **argv)
 {
     DEBUGCODE(sanitychecks());
@@ -1510,7 +1607,6 @@ int main(int argc, char **argv)
     inputgrab(grabinput = true);
 
     inmainloop = true;
-    static bool onceauthed = true;
 #ifdef _DEBUG
     int lastflush = 0;
 #endif
@@ -1519,84 +1615,26 @@ int main(int argc, char **argv)
         extern int clientloglinesremaining;
         clientloglinesremaining = atoi(scl.logident);  // dual-use for scl.logident
     }
+#ifdef __EMSCRIPTEN__
+    // Browser: Use Emscripten's async main loop to prevent freezing
+    conoutf("\f2Starting AssaultCube WebAssembly...");
+    conoutf("\f2Using Emscripten async main loop");
+
+    // Register cleanup handler for page unload
+    emscripten_set_beforeunload_callback(NULL, emscripten_exit_handler);
+
+    emscripten_set_main_loop(main_loop_iteration, 0, 1);
+    // Note: emscripten_set_main_loop never returns, execution continues via callbacks
+#else
+    // Native: Keep traditional blocking loop
     for(;;)
     {
-        static int frames = 0;
-        static float fps = 10.0f;
-        int millis = SDL_GetTicks() - clockrealbase;
-        if(clockfix) millis = int(millis*(double(clockerror)/1000000));
-        millis += clockvirtbase;
-        if(millis<totalmillis) millis = totalmillis;
-        limitfps(millis, totalmillis);
-        int elapsed = millis-totalmillis;
-        entropy_add_byte(elapsed);
-        if(multiplayer(NULL))
-        {
-            if(ispaused) curtime = 0;
-            else curtime = elapsed;
-        }
-        else
-        {
-            static int timeerr = 0;
-            int scaledtime = elapsed*gamespeed + timeerr;
-            curtime = scaledtime/100;
-            timeerr = scaledtime%100;
-            if(!watchingdemo) skipmillis = 0;
-            if(skipmillis && watchingdemo)
-            {
-                int skipmillisnow = skipmillis > 5000 ? skipmillis - 5000 : min(1000, skipmillis);
-                curtime += skipmillisnow;
-                skipmillis -= skipmillisnow;
-            }
-            if(paused) curtime = 0;
-        }
-        lastmillis += curtime;
-        totalmillis = millis;
-
-        checkinput();
-
-        if(lastmillis) updateworld(curtime, lastmillis);
-
-        if(needsautoscreenshot) showscores(true);
-
-        serverslice(0);
-
-        if(elapsed) fps = (1000.0f/elapsed+fps*10)/11; // avoid DIV-by-0
-        frames++;
-
-        audiomgr.updateaudio();
-
-        computeraytable(camera1->o.x, camera1->o.y, dynfov());
-        if(frames>3 && !minimized)
-        {
-            gl_drawframe(screenw, screenh, fps<lowfps ? fps/lowfps : (fps>highfps ? fps/highfps : 1.0f), fps, elapsed);
-            if(frames>4) SDL_GL_SwapWindow(screen);
-        }
-
-        if(needsautoscreenshot)
-        {
-            showscores(true);
-            // draw again after swapping buffers, to make sure menu is captured
-            // in the screenshot regardless of which frame buffer is current
-            if(!minimized)
-            {
-                gl_drawframe(screenw, screenh, fps<lowfps ? fps/lowfps : (fps>highfps ? fps/highfps : 1.0f), fps, elapsed);
-            }
-            addsleep(0, "screenshot");
-            needsautoscreenshot = false;
-        }
-#ifdef _DEBUG
-        if(millis>lastflush+60000) { fflush(stdout); lastflush = millis; }
-#endif
-        pollautodownloadresponse();
-        if(onceauthed && sk)
-        {
-            onceauthed = false;
-            afterauth();
-        }
+        main_loop_iteration();
     }
 
     quit();
+#endif
+
     return EXIT_SUCCESS;
 
 #if defined(WIN32) && !defined(_DEBUG) && !defined(__GNUC__)
