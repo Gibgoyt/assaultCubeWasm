@@ -57,11 +57,16 @@ MV=mv
 ifneq (,$(findstring MINGW,$(PLATFORM)))
 WINDRES= windres
 CLIENT_INCLUDES= $(INCLUDES) -I../include
-CLIENT_LIBS= -mwindows -L../lib -lSDL2 -lSDL2_image -lzdll -lopengl32 -lenet -lOpenAL32 -llibvorbisfile -lws2_32 -lwinmm
+CLIENT_LIBS= -L../enet/.libs -lenet `sdl2-config --libs` -lSDL2_image -lz -framework OpenGL -framework OpenAL -lvorbisfile -framework Cocoa
+else
+ifeq ($(PLATFORM),Darwin)
+CLIENT_INCLUDES= $(INCLUDES) -I../include
+CLIENT_LIBS= -L../enet/.libs -lenet `sdl2-config --libs` -lSDL2_image -lz -framework OpenGL -framework OpenAL -lvorbisfile -framework Cocoa
 else
 USRLIB=$(shell if [ -e /usr/lib64 ]; then echo "/usr/lib64"; else echo "/usr/lib"; fi)
 CLIENT_INCLUDES= $(INCLUDES) -I/usr/include `sdl2-config --cflags` -idirafter ../include
 CLIENT_LIBS= -L../enet/.libs -lenet -L$(USRLIB) -lX11 `sdl2-config --libs` -lSDL2_image -lz -lGL -lopenal -lvorbisfile
+endif
 endif
 
 CLIENT_OBJS= \
@@ -125,10 +130,15 @@ ifneq (,$(findstring MINGW,$(PLATFORM)))
 SERVER_INCLUDES= -DSTANDALONE $(INCLUDES) -I../include
 SERVER_LIBS= -L../lib -lzdll -lenet -lws2_32 -lwinmm
 else
+ifeq ($(PLATFORM),Darwin)
+SERVER_INCLUDES= -DSTANDALONE $(INCLUDES) `sdl2-config --cflags`
+SERVER_LIBS= -L../enet/.libs -lenet -lz -lpthread `sdl2-config --libs`
+else
 SERVER_INCLUDES= -DSTANDALONE $(INCLUDES)
 SERVER_LIBS= -L../enet/.libs -lenet -lz -lpthread
 ifeq (,$(findstring OpenBSD,$(PLATFORM)))
 SERVER_LIBS+= -lrt
+endif
 endif
 endif
 
@@ -181,6 +191,7 @@ rendermodel.o: rendermodel.cpp
 %-standalone.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $(subst -standalone.o,.cpp,$@)
 
+$(CLIENT_PCH): CXXFLAGS += $(CLIENT_INCLUDES)
 $(CLIENT_OBJS): CXXFLAGS += $(CLIENT_INCLUDES)
 $(CLIENT_OBJS): $(CLIENT_PCH)
 $(SERVER_OBJS): CXXFLAGS += $(SERVER_INCLUDES)

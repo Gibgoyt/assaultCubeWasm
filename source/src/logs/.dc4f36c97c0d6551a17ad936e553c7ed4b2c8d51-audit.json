@@ -1,0 +1,20 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 14
+    },
+    "auditLog": "/Users/ahmed/AssaultCube/AC/source/src/logs/.dc4f36c97c0d6551a17ad936e553c7ed4b2c8d51-audit.json",
+    "files": [
+        {
+            "date": 1761935529428,
+            "name": "/Users/ahmed/AssaultCube/AC/source/src/logs/mcp-puppeteer-2025-10-31.log",
+            "hash": "6fffd8eb53ea2e33e0ef7b1d289275f13f69d9e8ab6fa1c44da78bf10e302e95"
+        },
+        {
+            "date": 1761988480198,
+            "name": "/Users/ahmed/AssaultCube/AC/source/src/logs/mcp-puppeteer-2025-11-01.log",
+            "hash": "7093e115019e5f9f92d8794e9c83c7b53b7c72c790edac784255b5f6d558c400"
+        }
+    ],
+    "hashType": "sha256"
+}
