@@ -93,6 +93,7 @@ WASM_CLIENT_OBJS= \
 	tools.o \
 	water.o \
 	weapon.o \
+	webgl_shaders.o \
 	wizard.o \
 	world.o \
 	worldio.o \
