@@ -2,18 +2,76 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AssaultCube WebAssembly</title>
-<style>body{margin:0;padding:20px;background:#1a1a1a;color:#fff;font-family:monospace;display:flex;flex-direction:column;align-items:center}#status{margin-bottom:20px;padding:10px;background:#2a2a2a;border-radius:5px;min-width:800px;text-align:center}#canvas{border:2px solid #444;background:#000}.error{color:#f44}.success{color:#4f4}</style>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+body { display: flex; flex-direction: column; font-family: monospace; color: #fff; }
+#status { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000; padding: 10px 20px; background: rgba(42,42,42,0.9); border-radius: 5px; text-align: center; min-width: 300px; }
+#canvas { display: block; width: 100%; height: 100%; background: #000; }
+.error { color: #f44; }
+.success { color: #4f4; }
+</style>
 </head>
 <body>
 <div id="status"><div id="statusText">Initializing...</div><progress id="progress" value="0" max="100" hidden></progress></div>
-<canvas id="canvas" width="800" height="600"></canvas>
+<canvas id="canvas"></canvas>
 <script>
-var statusElement=document.getElementById("statusText");var progressElement=document.getElementById("progress");
-var Module={canvas:document.getElementById("canvas"),print:function(t){console.log("[OUT] "+t);},printErr:function(t){console.error("[ERR] "+t);if(t.indexOf("Error")!==-1||t.indexOf("Abort")!==-1)statusElement.innerHTML="<span class=error>"+t+"</span>";},setStatus:function(t){console.log("[STATUS] "+t);if(t){statusElement.innerHTML=t;if(t.indexOf("Downloading")!==-1)progressElement.hidden=false;}else{statusElement.innerHTML="<span class=success>✓ Ready!</span>";progressElement.hidden=true;}},totalDependencies:0,monitorRunDependencies:function(l){this.totalDependencies=Math.max(this.totalDependencies,l);var p=this.totalDependencies-l;if(l){progressElement.value=Math.round(p/this.totalDependencies*100);Module.setStatus("Loading... ("+p+"/"+this.totalDependencies+")");}else{progressElement.hidden=true;Module.setStatus("");}}};
+var canvas = document.getElementById("canvas");
+var statusElement = document.getElementById("statusText");
+var progressElement = document.getElementById("progress");
+
+// Set canvas to window size
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+var Module = {
+  canvas: canvas,
+  print: function(t) { console.log("[OUT] " + t); },
+  printErr: function(t) {
+    console.error("[ERR] " + t);
+    if (t.indexOf("Error") !== -1 || t.indexOf("Abort") !== -1)
+      statusElement.innerHTML = "<span class=error>" + t + "</span>";
+  },
+  setStatus: function(t) {
+    console.log("[STATUS] " + t);
+    if (t) {
+      statusElement.innerHTML = t;
+      if (t.indexOf("Downloading") !== -1) progressElement.hidden = false;
+    } else {
+      statusElement.innerHTML = "<span class=success>✓ Ready!</span>";
+      progressElement.hidden = true;
+    }
+  },
+  totalDependencies: 0,
+  monitorRunDependencies: function(l) {
+    this.totalDependencies = Math.max(this.totalDependencies, l);
+    var p = this.totalDependencies - l;
+    if (l) {
+      progressElement.value = Math.round(p / this.totalDependencies * 100);
+      Module.setStatus("Loading... (" + p + "/" + this.totalDependencies + ")");
+    } else {
+      progressElement.hidden = true;
+      Module.setStatus("");
+    }
+  }
+};
 Module.setStatus("Loading...");
 </script>
 <script src="ac_client_wasm.js"></script>
-<script>AssaultCubeModule(Module).then(function(){console.log("✓ Module ready");Module.setStatus("");}).catch(function(e){console.error("✗ Failed:",e);statusElement.innerHTML="<span class=error>Failed: "+e+"</span>";});</script>
+<script>
+AssaultCubeModule(Module).then(function() {
+  console.log("✓ Module ready");
+  Module.setStatus("");
+}).catch(function(e) {
+  console.error("✗ Failed:", e);
+  statusElement.innerHTML = "<span class=error>Failed: " + e + "</span>";
+});
+</script>
 </body>
 </html>

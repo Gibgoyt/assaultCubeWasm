@@ -702,6 +702,7 @@ void resetgl()
     reloadtextures();
     c2skeepalive();
     drawscope(true);
+#ifndef __EMSCRIPTEN__
     preload_playermodels();
     c2skeepalive();
     preload_hudguns();
@@ -710,6 +711,9 @@ void resetgl()
     c2skeepalive();
     preload_mapmodels();
     c2skeepalive();
+#else
+    conoutf("WASM: Skipping model preloading in resetgl()");
+#endif
 }
 
 COMMAND(resetgl, "");
@@ -1577,9 +1581,13 @@ int main(int argc, char **argv)
     uniformtexres = !hirestextures;
 
     initlog("models");
+#ifndef __EMSCRIPTEN__
     preload_playermodels();
     preload_hudguns();
     preload_entmodels();
+#else
+    conoutf("WASM: Skipping model preloading (will load on-demand with WebGL)");
+#endif
 
     initlog("docs");
     persistidents = false;

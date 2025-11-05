@@ -3,6 +3,10 @@
 #include "cube.h"
 #include "bot/bot.h"
 
+#ifdef __EMSCRIPTEN__
+#include "webgl_shaders.h"
+#endif
+
 bool hasTE = false, hasMT = false, hasMDA = false, hasDRE = false, hasstencil = false, hasST2 = false, hasSTW = false, hasSTS = false, hasAF;
 
 // GL_ARB_multitexture
@@ -133,17 +137,19 @@ void gl_init(int w, int h, int depth, int fsaa)
     glClearDepth(1.0);
     glDepthFunc(GL_LESS);
     glEnable(GL_DEPTH_TEST);
-    glShadeModel(GL_SMOOTH);
 
+#ifndef __EMSCRIPTEN__
+    // Fixed-function features not supported in WebGL
+    glShadeModel(GL_SMOOTH);
 
     glEnable(GL_FOG);
     glFogi(GL_FOG_MODE, GL_LINEAR);
     glFogf(GL_FOG_DENSITY, 0.25);
     glHint(GL_FOG_HINT, GL_NICEST);
 
-
     glEnable(GL_LINE_SMOOTH);
     glHint(GL_LINE_SMOOTH_HINT, GL_NICEST);
+#endif
 
     glCullFace(GL_FRONT);
     glEnable(GL_CULL_FACE);
@@ -151,6 +157,15 @@ void gl_init(int w, int h, int depth, int fsaa)
     inittmus();
 
     resetcamera();
+
+#ifdef __EMSCRIPTEN__
+    // Initialize WebGL shader system
+    conoutf("Initializing WebGL shaders...");
+    if (!initWebGLShaders()) {
+        fatal("Failed to initialize WebGL shaders!");
+    }
+    conoutf("WebGL shaders initialized successfully");
+#endif
 }
 
 FVAR(polygonoffsetfactor, -1e4f, -3.0f, 1e4f);
@@ -1016,8 +1031,91 @@ VARP(ignoreoverride_nostencilshadows, 0, 0, 1);
 
 int effective_stencilshadow = 0;
 
+#ifdef __EMSCRIPTEN__
+// Test triangle rendering function for Phase 4 Week 1 Day 2
+void draw_test_triangle() {
+    static bool first_call = true;
+    if (first_call) {
+        conoutf("draw_test_triangle: First call");
+        conoutf("  g_basicShader = %p", g_basicShader);
+        if (g_basicShader) {
+            conoutf("  g_basicShader->valid = %d", g_basicShader->valid);
+            conoutf("  g_basicShader->program = %d", g_basicShader->program);
+        }
+
+        // Check viewport and screen size
+        GLint viewport[4];
+        glGetIntegerv(GL_VIEWPORT, viewport);
+        conoutf("  Current viewport: x=%d, y=%d, w=%d, h=%d", viewport[0], viewport[1], viewport[2], viewport[3]);
+        conoutf("  Screen dimensions: w=%d, h=%d", screenw, screenh);
+        conoutf("  Aspect ratio: %f", aspect);
+
+        first_call = false;
+    }
+
+    // Set viewport to full screen every frame (in case it's wrong)
+    glViewport(0, 0, screenw, screenh);
+
+    // Set clear color to gray so we can see if clearing works
+    glClearColor(0.2f, 0.2f, 0.3f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    // Disable depth test for 2D triangle test
+    glDisable(GL_DEPTH_TEST);
+
+    // Disable culling to ensure we see the triangle regardless of winding
+    glDisable(GL_CULL_FACE);
+
+    // Calculate aspect ratio if not set
+    float test_aspect = (float)screenw / (float)screenh;
+
+    // Setup ORTHOGRAPHIC projection for simple 2D test
+    // Use aspect ratio to make it fill the screen properly
+    float ortho_width = 2.0f;
+    float ortho_height = ortho_width / test_aspect;
+
+    g_projectionMatrix.loadIdentity();
+    g_projectionMatrix.ortho(-ortho_width, ortho_width, -ortho_height, ortho_height, -1.0f, 1.0f);
+
+    // Setup model-view matrix (identity - triangle at origin in 2D)
+    g_modelViewMatrix.loadIdentity();
+
+    // Create RGB gradient triangle (large and centered for orthographic view)
+    VertexBatch batch(3);
+    batch.mode = GL_TRIANGLES;
+
+    // Top vertex: RED (larger, more visible)
+    batch.addVertex(0.0f, 1.5f, 0.0f,    // position (top)
+                    0.5f, 1.0f,           // texcoord
+                    1.0f, 0.0f, 0.0f, 1.0f); // color (bright red)
+
+    // Bottom-left vertex: GREEN
+    batch.addVertex(-1.5f, -1.0f, 0.0f,  // position (bottom-left)
+                    0.0f, 0.0f,           // texcoord
+                    0.0f, 1.0f, 0.0f, 1.0f); // color (bright green)
+
+    // Bottom-right vertex: BLUE
+    batch.addVertex(1.5f, -1.0f, 0.0f,   // position (bottom-right)
+                    1.0f, 0.0f,           // texcoord
+                    0.0f, 0.0f, 1.0f, 1.0f); // color (bright blue)
+
+    // Upload to GPU and draw
+    batch.upload();
+    batch.draw(g_basicShader);
+
+    checkGLError("draw_test_triangle");
+}
+#endif
+
 void gl_drawframe(int w, int h, float changelod, float curfps, int elapsed)
 {
+#ifdef __EMSCRIPTEN__
+    // CRITICAL: Early return to prevent old OpenGL code from corrupting WebGL context
+    // This skips ALL old rendering code during Phase 4 development
+    draw_test_triangle();
+    return;
+#endif
+
     extern int mapoverride_nostencilshadows, mapoverride_nowaterreflect;
     effective_stencilshadow = mapoverride_nostencilshadows && !ignoreoverride_nostencilshadows ? 0 : stencilshadow;
     bool effective_waterreflect = waterreflect && !editmode && (!mapoverride_nowaterreflect || ignoreoverride_nowaterreflect);

@@ -329,40 +329,67 @@ void VertexBatch::upload() {
 }
 
 void VertexBatch::draw(ShaderProgram* shader) {
+    static bool first_call = true;
+    if (first_call) {
+        conoutf("VertexBatch::draw: First call - mode=0x%04x, count=%d, vbo=%u", mode, count, vbo);
+        first_call = false;
+    }
+
     if (count == 0 || !shader || !shader->valid) return;
 
+    // Clear any previous errors
+    while (glGetError() != GL_NO_ERROR);
+
     upload();
+    if (!checkGLError("upload")) return;
+
+    // CRITICAL: Activate shader program BEFORE setting attributes/drawing
+    useShader(shader);
+    if (!checkGLError("useShader")) return;
+
+    // Update MVP matrix uniform
+    updateMVPMatrix(shader);
+    if (!checkGLError("updateMVPMatrix")) return;
 
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    if (!checkGLError("glBindBuffer")) return;
 
     // Enable attributes
     if (shader->aPosition >= 0) {
         glEnableVertexAttribArray(shader->aPosition);
+        if (!checkGLError("glEnableVertexAttribArray(aPosition)")) return;
         glVertexAttribPointer(shader->aPosition, 3, GL_FLOAT, GL_FALSE,
                              sizeof(VertexPTC), (void*)0);
+        if (!checkGLError("glVertexAttribPointer(aPosition)")) return;
     }
 
     if (shader->aTexCoord >= 0) {
         glEnableVertexAttribArray(shader->aTexCoord);
+        if (!checkGLError("glEnableVertexAttribArray(aTexCoord)")) return;
         glVertexAttribPointer(shader->aTexCoord, 2, GL_FLOAT, GL_FALSE,
                              sizeof(VertexPTC), (void*)(3 * sizeof(float)));
+        if (!checkGLError("glVertexAttribPointer(aTexCoord)")) return;
     }
 
     if (shader->aColor >= 0) {
         glEnableVertexAttribArray(shader->aColor);
+        if (!checkGLError("glEnableVertexAttribArray(aColor)")) return;
         glVertexAttribPointer(shader->aColor, 4, GL_FLOAT, GL_FALSE,
                              sizeof(VertexPTC), (void*)(5 * sizeof(float)));
+        if (!checkGLError("glVertexAttribPointer(aColor)")) return;
     }
 
     // Draw
+    conoutf("About to call glDrawArrays(mode=0x%04x, count=%d)", mode, count);
     glDrawArrays(mode, 0, count);
+    if (!checkGLError("glDrawArrays")) return;
 
     // Disable attributes
     if (shader->aPosition >= 0) glDisableVertexAttribArray(shader->aPosition);
     if (shader->aTexCoord >= 0) glDisableVertexAttribArray(shader->aTexCoord);
     if (shader->aColor >= 0) glDisableVertexAttribArray(shader->aColor);
 
-    checkGLError("VertexBatch::draw");
+    conoutf("VertexBatch::draw: SUCCESS!");
 }
 
 // ============================================================================
