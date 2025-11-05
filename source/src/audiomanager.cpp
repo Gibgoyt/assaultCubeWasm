@@ -580,9 +580,30 @@ VARP(heartbeat, 0, 0, 99);
 
 void audiomanager::updateaudio()
 {
+    conoutf("=== updateaudio ENTRY, nosound=%d ===", nosound);
     if(nosound) return;
 
+    conoutf("=== updateaudio ents check, length=%d ===", ents.length());
+#ifdef __EMSCRIPTEN__
+    // WASM FIX: Skip audio update until map is loaded
+    // The ents vector (map entities) is only populated after map load completes
+    // On first frame, ents is empty/uninitialized, causing crash at line 630 (loopv(ents))
+    // This check prevents segfault when accessing uninitialized entities
+    if(ents.length() == 0) {
+        conoutf("=== updateaudio ents empty, returning early ===");
+        return;  // Map not loaded yet, skip audio processing this frame
+    }
+
+    // WASM FIX: Guard against NULL/invalid OpenAL context
+    if(!context) {
+        conoutf("=== WARNING: OpenAL context is NULL, skipping audio ===");
+        return;
+    }
+#endif
+
+    conoutf("=== BEFORE alcSuspendContext, context=%p ===", context);
     alcSuspendContext(context); // don't process sounds while we mess around
+    conoutf("=== AFTER alcSuspendContext ===");
 
     bool alive = player1->state==CS_ALIVE;
     bool firstperson = camera1==player1 || (player1->isspectating() && player1->spectatemode==SM_DEATHCAM);

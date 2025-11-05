@@ -598,7 +598,17 @@ void setupscreen(int &useddepthbits, int &usedfsaa)
     int winh = fullscreen && fullscreendesktop ? desktoph : scr_h;
 
     int flags = SDL_WINDOW_RESIZABLE;
+#ifdef __EMSCRIPTEN__
+    // WASM BUILD: Never use fullscreen mode in browser
+    // - Causes unwanted page fullscreen (like pressing F11)
+    // - Canvas should stay embedded in page (like Krunker.io)
+    // - Mouse capture uses Pointer Lock API, not fullscreen
+    // - Users can still manually fullscreen the browser tab if desired
+    // Native fullscreen flags are intentionally NOT set here
+#else
+    // NATIVE BUILD: Traditional fullscreen support
     if(fullscreen) flags |= fullscreendesktop ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_FULLSCREEN;
+#endif
 
     static int configs[] =
     {
@@ -1220,6 +1230,22 @@ void sanitychecks()
 // Main loop iteration function for Emscripten async execution
 void main_loop_iteration()
 {
+#ifdef __EMSCRIPTEN__
+    // CRITICAL FIX: Guard against race condition on first frame
+    // Without console logging delays, initialization may not complete before first frame
+    // camera1 is NULL until resetcamera() completes during gl_init()
+    // This check prevents segfault when accessing camera1->o.x (line ~1268)
+    static bool initialized = false;
+    if (!initialized) {
+        if (!camera1 || !player1 || !screen) {
+            // Initialization not complete yet, skip this frame
+            return;
+        }
+        initialized = true;
+        conoutf("\\f2First frame initialized successfully");
+    }
+#endif
+
     static int frames = 0;
     static float fps = 10.0f;
     int millis = SDL_GetTicks() - clockrealbase;
@@ -1263,9 +1289,23 @@ void main_loop_iteration()
     if(elapsed) fps = (1000.0f/elapsed+fps*10)/11; // avoid DIV-by-0
     frames++;
 
+    conoutf("=== BEFORE updateaudio(), ents=%d ===", ents.length());
     audiomgr.updateaudio();
+    conoutf("=== AFTER updateaudio() ===");
 
-    computeraytable(camera1->o.x, camera1->o.y, dynfov());
+#ifdef __EMSCRIPTEN__
+    // WASM FIX: Skip raytable calculation until map is loaded
+    // computeraytable() requires world geometry which doesn't exist until map loads
+    // This function calculates view frustum culling based on world data
+    // Safe to skip on first frames - rendering handles missing raytable gracefully
+    if(ents.length() > 0)
+#endif
+    {
+        conoutf("=== BEFORE computeraytable() ===");
+        computeraytable(camera1->o.x, camera1->o.y, dynfov());
+        conoutf("=== AFTER computeraytable() ===");
+    }
+
     if(frames>3 && !minimized)
     {
         gl_drawframe(screenw, screenh, fps<lowfps ? fps/lowfps : (fps>highfps ? fps/highfps : 1.0f), fps, elapsed);
