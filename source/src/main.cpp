@@ -1248,6 +1248,7 @@ void main_loop_iteration()
 
     static int frames = 0;
     static float fps = 10.0f;
+    conoutf("=== FRAME %d START ===", frames);
     int millis = SDL_GetTicks() - clockrealbase;
     if(clockfix) millis = int(millis*(double(clockerror)/1000000));
     millis += clockvirtbase;
@@ -1278,9 +1279,24 @@ void main_loop_iteration()
     lastmillis += curtime;
     totalmillis = millis;
 
+    conoutf("=== BEFORE checkinput() ===");
     checkinput();
+    conoutf("=== AFTER checkinput() ===");
 
-    if(lastmillis) updateworld(curtime, lastmillis);
+#ifdef __EMSCRIPTEN__
+    // WASM FIX: Skip world update until map is loaded
+    // updateworld() requires world geometry and entities which don't exist until map loads
+    // This function processes game physics, entities, and world state
+    // Safe to skip on first frames - game initializes properly without it
+    if(ents.length() > 0 && lastmillis)
+#else
+    if(lastmillis)
+#endif
+    {
+        conoutf("=== BEFORE updateworld() ===");
+        updateworld(curtime, lastmillis);
+        conoutf("=== AFTER updateworld() ===");
+    }
 
     if(needsautoscreenshot) showscores(true);
 
@@ -1308,9 +1324,17 @@ void main_loop_iteration()
 
     if(frames>3 && !minimized)
     {
+        conoutf("=== BEFORE gl_drawframe, frames=%d ===", frames);
         gl_drawframe(screenw, screenh, fps<lowfps ? fps/lowfps : (fps>highfps ? fps/highfps : 1.0f), fps, elapsed);
-        if(frames>4) SDL_GL_SwapWindow(screen);
+        conoutf("=== AFTER gl_drawframe ===");
+
+        if(frames>4) {
+            conoutf("=== BEFORE SDL_GL_SwapWindow ===");
+            SDL_GL_SwapWindow(screen);
+            conoutf("=== AFTER SDL_GL_SwapWindow ===");
+        }
     }
+    conoutf("=== END of frame %d ===", frames);
 
     if(needsautoscreenshot)
     {

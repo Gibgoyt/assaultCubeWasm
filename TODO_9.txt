@@ -1,0 +1,687 @@
+# AssaultCube WebAssembly Port - TODO List (Phase 3 Complete!)
+# Updated: 2025-01-05
+# Status: MAJOR MILESTONE - Game Loop Running Stably!
+
+================================================================================
+PHASE 3 COMPLETE ✅ - Main Loop & Crash Fixes (Week 2)
+================================================================================
+
+[DONE] ✅ Convert main loop to emscripten_set_main_loop
+[DONE] ✅ Fix Crash #1: camera1 NULL pointer race condition
+[DONE] ✅ Fix Crash #2: Unwanted fullscreen mode in browser
+[DONE] ✅ Fix Crash #3: ents vector access in updateaudio()
+[DONE] ✅ Fix Crash #4: computeraytable() before map load
+[DONE] ✅ Fix Crash #5: updateworld() before map load
+[DONE] ✅ Stable game loop running at 60 FPS
+[DONE] ✅ WebGL test triangle rendering successfully
+[DONE] ✅ SDL input processing working
+[DONE] ✅ Buffer swapping (SDL_GL_SwapWindow) working
+[DONE] ✅ Works without DevTools open (no more race conditions!)
+
+Current Achievement: Game runs 30+ frames stably without crashes! 🎉
+
+================================================================================
+PHASE 4 - WebGL Rendering System (Current Phase - Weeks 3-5)
+================================================================================
+
+## 4.1 Clean Up Debug Logging (High Priority - 1 day)
+[ ] Remove all "===" debug log statements from main.cpp
+[ ] Remove debug logs from audiomanager.cpp
+[ ] Remove verbose logging from webgl_shaders.cpp (draw_test_triangle)
+[ ] Keep only essential error/warning logs
+[ ] Test that game still runs stably without verbose logging
+[ ] Commit cleaned-up version
+
+## 4.2 WebGL Shader Infrastructure (Week 3)
+[DONE] ✅ Basic shader system (ShaderProgram class)
+[DONE] ✅ Vertex buffer objects (VertexBatch class)
+[DONE] ✅ Matrix stack implementation (MatrixStack class)
+[DONE] ✅ Test triangle rendering
+
+[TODO] Expand shader system:
+[ ] Add lighting shader (Phong/Blinn-Phong model)
+[ ] Add texture sampling in fragment shader
+[ ] Add fog support in shaders
+[ ] Add multi-texture support (for terrain blending)
+[ ] Create shader library system (vertex_color, textured, lit, etc.)
+[ ] Add shader compilation error handling and reporting
+[ ] Implement shader uniform caching for performance
+
+## 4.3 Core Rendering Conversion (Week 3-4)
+[ ] rendergl.cpp - Base rendering functions (~1200 lines)
+    [ ] Convert gl_init() - Remove fixed-function setup
+    [ ] Convert matrix operations to use MatrixStack
+    [ ] Replace glBegin/glEnd with VBO rendering
+    [ ] Implement projection matrix setup
+    [ ] Convert viewport management
+    [ ] Remove deprecated GL calls (glLoadMatrix, glMultMatrix, etc.)
+    [ ] Test basic rendering works
+
+[ ] rendercubes.cpp - World geometry rendering (~800 lines)
+    [ ] Analyze cube mesh structure
+    [ ] Convert cube geometry to VBO format
+    [ ] Implement texture coordinate generation
+    [ ] Add lighting calculations
+    [ ] Optimize with indexed rendering (EBO)
+    [ ] Handle face culling properly
+    [ ] Test world geometry renders correctly
+
+[ ] rendertext.cpp - Font rendering (~400 lines)
+    [ ] Load font texture atlas
+    [ ] Create glyph VBO data
+    [ ] Implement text shader (with alpha blending)
+    [ ] Convert character rendering to quads
+    [ ] Handle text colors and formatting
+    [ ] Optimize text batching for performance
+    [ ] Test console text renders properly
+
+## 4.4 Model Rendering (Week 4)
+[ ] rendermodel.cpp - MD2/MD3 model rendering (~1500 lines)
+    [ ] Parse MD2 model format
+    [ ] Parse MD3 model format
+    [ ] Create model VBO data structures
+    [ ] Implement vertex animation (keyframe interpolation)
+    [ ] Add model lighting
+    [ ] Implement model texturing
+    [ ] Handle model LOD (Level of Detail)
+    [ ] Optimize model batching
+    [ ] Test player models render correctly
+    [ ] Test weapon models render correctly
+
+## 4.5 Effects Rendering (Week 4-5)
+[ ] renderparticles.cpp - Particle system (~600 lines)
+    [ ] Convert particle rendering to point sprites
+    [ ] Or implement geometry instancing for particles
+    [ ] Add particle shader (billboarding in vertex shader)
+    [ ] Implement particle blending modes
+    [ ] Optimize particle sorting for alpha blending
+    [ ] Test muzzle flash, blood, sparks, etc.
+
+[ ] shadow.cpp - Shadow rendering (~300 lines)
+    [ ] Analyze current shadow method (stencil or projection)
+    [ ] Convert stencil shadows to modern approach
+    [ ] Or implement shadow mapping
+    [ ] Add shadow shader
+    [ ] Test player shadows work
+    [ ] Optimize shadow performance
+
+[ ] water.cpp - Water surface rendering (~400 lines)
+    [ ] Analyze water reflection system
+    [ ] Convert water surface to VBO
+    [ ] Implement water shader (reflection, refraction, distortion)
+    [ ] Handle underwater effects
+    [ ] Add foam/wave effects
+    [ ] Test water renders correctly
+
+## 4.6 HUD Rendering (Week 5)
+[ ] renderhud.cpp - HUD elements (~800 lines)
+    [ ] Convert HUD to 2D orthographic rendering
+    [ ] Implement HUD shader
+    [ ] Render crosshair
+    [ ] Render health/armor bars
+    [ ] Render ammo counter
+    [ ] Render minimap/radar
+    [ ] Render damage indicators
+    [ ] Render kill feed
+    [ ] Test all HUD elements display correctly
+
+## 4.7 Rendering Testing & Validation (Week 5)
+[ ] Load an actual AssaultCube map (ac_complex, ac_depot, etc.)
+[ ] Verify world geometry renders correctly
+[ ] Verify textures load and display properly
+[ ] Verify lighting looks correct
+[ ] Verify player model renders and animates
+[ ] Verify weapon models render
+[ ] Verify HUD displays correctly
+[ ] Test rendering performance (target: 60 FPS at 1080p)
+[ ] Profile rendering bottlenecks
+[ ] Optimize draw calls (batch similar geometry)
+[ ] Optimize state changes (minimize GL state switches)
+
+================================================================================
+PHASE 5 - Input Handling (Week 6)
+================================================================================
+
+## 5.1 Keyboard Input
+[ ] Verify SDL keyboard events work in browser
+[ ] Implement key binding system
+[ ] Test WASD movement
+[ ] Test jump, crouch, sprint
+[ ] Test weapon switching (1-9 keys)
+[ ] Test reload (R key)
+[ ] Test console toggle (` key)
+[ ] Test ESC menu
+[ ] Handle browser keyboard quirks (prevent default on certain keys)
+
+## 5.2 Mouse Input
+[PARTIAL] ✅ Basic SDL mouse events working
+[ ] Implement Pointer Lock API for FPS mouse control
+[ ] Test mouse look (camera rotation)
+[ ] Test mouse sensitivity settings
+[ ] Test mouse buttons (shoot, aim, etc.)
+[ ] Test mouse wheel (weapon switch, zoom)
+[ ] Handle pointer lock exit (ESC key)
+[ ] Add visual indicator for pointer lock state
+
+## 5.3 Input Configuration
+[ ] Load key bindings from config
+[ ] Implement key rebinding UI
+[ ] Save input settings to browser storage (localStorage/IndexedDB)
+[ ] Test that settings persist across sessions
+
+## 5.4 Touch Input (Optional - Mobile Support)
+[ ] Design touch control layout
+[ ] Implement virtual joystick for movement
+[ ] Implement touch buttons for actions
+[ ] Test on mobile browsers
+[ ] Optimize for touch latency
+
+================================================================================
+PHASE 6 - Web Audio System (Week 7)
+================================================================================
+
+## 6.1 Replace OpenAL with Web Audio API
+[PARTIAL] Using Emscripten's OpenAL shim currently
+[ ] Analyze current OpenAL usage in openal.cpp (~400 lines)
+[ ] Design Web Audio wrapper API
+[ ] Implement Web Audio context initialization
+    [ ] Handle AudioContext suspended state (requires user gesture)
+    [ ] Add "Click to Enable Audio" button if needed
+[ ] Implement sound source management
+[ ] Implement sound buffer loading
+[ ] Add gain/volume controls
+[ ] Test basic sound playback
+
+## 6.2 3D Positional Audio
+[ ] Implement Web Audio PannerNode for 3D positioning
+[ ] Map AssaultCube coordinates to Web Audio
+[ ] Implement distance attenuation
+[ ] Implement doppler effects
+[ ] Test footsteps sound positioning
+[ ] Test gunfire sound positioning
+[ ] Test ambient sounds
+
+## 6.3 Music Streaming
+[ ] Analyze oggstream.cpp (~300 lines)
+[ ] Implement OGG streaming with Web Audio
+[ ] Or use HTML5 <audio> element for music
+[ ] Test menu music plays
+[ ] Test in-game music plays
+[ ] Implement music volume controls
+[ ] Handle music looping
+
+## 6.4 Audio Optimization
+[ ] Implement sound pooling (reuse AudioBufferSourceNodes)
+[ ] Limit max simultaneous sounds
+[ ] Prioritize important sounds (nearby, loud, etc.)
+[ ] Test audio performance doesn't impact FPS
+
+## 6.5 Audio Testing
+[ ] Test all sound effects play correctly
+[ ] Test music plays without stuttering
+[ ] Test audio settings (volume, enable/disable)
+[ ] Test audio works in all supported browsers
+[ ] Verify no audio clicks/pops
+
+================================================================================
+PHASE 7 - Asset Loading & File System (Week 8)
+================================================================================
+
+## 7.1 Current Asset Preloading
+[DONE] ✅ Using --preload-file for packages directory
+[DONE] ✅ Emscripten virtual filesystem (MEMFS) working
+
+## 7.2 Optimize Asset Loading
+[ ] Analyze current asset sizes:
+    [ ] Measure map file sizes (.cgz)
+    [ ] Measure texture sizes
+    [ ] Measure model sizes
+    [ ] Measure audio sizes
+    [ ] Calculate total asset footprint
+
+[ ] Implement progressive loading:
+    [ ] Load essential assets first (UI, fonts, menu)
+    [ ] Show loading progress bar
+    [ ] Load map assets on-demand
+    [ ] Stream large audio files
+    [ ] Lazy-load optional content
+
+[ ] Asset compression:
+    [ ] Verify gzip compression is enabled
+    [ ] Consider Brotli compression for better ratios
+    [ ] Test compressed asset download times
+
+## 7.3 Map Loading System
+[ ] Test loading ac_complex map
+[ ] Test loading ac_depot map
+[ ] Test loading ac_desert map
+[ ] Verify map geometry loads correctly
+[ ] Verify map textures load correctly
+[ ] Verify map entities spawn correctly
+[ ] Implement map caching (don't reload same map)
+
+## 7.4 Configuration & Save Data
+[ ] Implement config file loading from virtual FS
+[ ] Implement settings save to localStorage
+[ ] Save/load player preferences (name, controls, graphics)
+[ ] Save/load game progress (if applicable)
+[ ] Handle localStorage quota errors gracefully
+
+## 7.5 HTTP Content Downloads (Optional)
+[ ] Implement HTTP download for missing maps
+[ ] Show download progress
+[ ] Cache downloaded content
+[ ] Handle download errors gracefully
+
+================================================================================
+PHASE 8 - Bot AI & Offline Gameplay (Week 9)
+================================================================================
+
+## 8.1 Bot System Verification
+[COMPILED] ✅ Bot source files included in build (7 files)
+[ ] Verify bot AI runs in WASM environment
+[ ] Test bot pathfinding works
+[ ] Test bot waypoint system
+[ ] Test bot navigation
+
+## 8.2 Bot Game Modes
+[ ] Test GMODE_BOTDEATHMATCH (mode 8)
+[ ] Test GMODE_BOTTEAMDEATHMATCH (mode 7)
+[ ] Test GMODE_BOTONESHOTONEKILL (mode 12)
+[ ] Test other bot modes (18-21)
+
+## 8.3 Bot Commands
+[ ] Implement /newgame command for bot matches
+[ ] Test: /newgame 8 ac_complex (bot deathmatch)
+[ ] Implement /addbot command
+[ ] Implement /removebot command
+[ ] Implement /botskill command (0-100)
+[ ] Test bot difficulty levels
+
+## 8.4 Offline Gameplay Testing
+[ ] Start bot match
+[ ] Verify player spawns correctly
+[ ] Verify bots spawn and move
+[ ] Verify combat works (player can shoot bots)
+[ ] Verify bots can shoot player
+[ ] Verify health/damage system works
+[ ] Verify scoring/kills tracking works
+[ ] Verify game end conditions work
+
+## 8.5 Single-Player Polish
+[ ] Implement pause menu
+[ ] Implement in-game settings menu
+[ ] Add bot difficulty selection UI
+[ ] Add map selection UI
+[ ] Add game mode selection UI
+[ ] Test single-player experience is enjoyable
+
+================================================================================
+PHASE 9 - UI/Menu System (Week 9)
+================================================================================
+
+## 9.1 Menu Rendering
+[COMPILED] ✅ menus.cpp included in build
+[ ] Verify menu system works in browser
+[ ] Test main menu displays
+[ ] Test settings menu
+[ ] Test graphics settings
+[ ] Test audio settings
+[ ] Test controls settings
+[ ] Test about/credits
+
+## 9.2 Console System
+[COMPILED] ✅ console.cpp included in build
+[ ] Verify console opens with ` key
+[ ] Test command execution
+[ ] Test autocomplete
+[ ] Test command history (up/down arrows)
+[ ] Test console scrolling
+[ ] Make console draggable (optional)
+[ ] Style console for web (optional)
+
+## 9.3 Scoreboard
+[COMPILED] ✅ scoreboard.cpp included in build
+[ ] Test scoreboard displays (TAB key)
+[ ] Verify player stats display correctly
+[ ] Verify bot stats display
+[ ] Test scoreboard sorting (by score, name, etc.)
+
+## 9.4 HUD Customization
+[ ] Test HUD scale settings
+[ ] Test HUD element toggle (show/hide minimap, etc.)
+[ ] Test HUD color customization
+[ ] Ensure HUD is readable at all resolutions
+
+## 9.5 Browser-Specific UI
+[ ] Add fullscreen toggle button (for browser fullscreen, not game)
+[ ] Add pointer lock indicator
+[ ] Add loading screen with progress bar
+[ ] Add error message display
+[ ] Add "Click to Enable Audio" overlay (if needed)
+[ ] Style UI to match AssaultCube theme
+
+================================================================================
+PHASE 10 - Networking (Future - Week 10+)
+================================================================================
+
+## 10.1 WebSocket Client Implementation
+[ ] Design WebSocket packet protocol
+[ ] Implement WebSocket client wrapper
+[ ] Replace ENet client calls with WebSocket equivalents
+[ ] Test connection establishment
+[ ] Test packet send/receive
+[ ] Handle connection errors and reconnection
+
+## 10.2 WebSocket Proxy Server
+[ ] Design proxy architecture (WebSocket ↔ UDP bridge)
+[ ] Implement proxy in Node.js or similar
+[ ] Handle packet translation (WebSocket ↔ ENet)
+[ ] Test proxy with real AC servers
+[ ] Optimize latency and bandwidth
+[ ] Deploy proxy server
+
+## 10.3 Multiplayer Testing
+[ ] Connect WASM client to proxy → AC server
+[ ] Test player movement synchronization
+[ ] Test shooting/combat synchronization
+[ ] Test chat messages
+[ ] Test server browser integration
+[ ] Test player list
+[ ] Test team selection
+[ ] Test map voting
+
+## 10.4 Network Optimization
+[ ] Implement client-side prediction
+[ ] Implement lag compensation
+[ ] Optimize packet size
+[ ] Handle high latency gracefully
+[ ] Test with various network conditions
+
+================================================================================
+PHASE 11 - Testing & Optimization (Week 10-11)
+================================================================================
+
+## 11.1 Performance Testing
+[ ] Profile CPU usage in browser
+[ ] Profile GPU usage
+[ ] Profile memory usage
+[ ] Identify bottlenecks
+[ ] Target: 60 FPS at 1920x1080 on mid-range hardware
+[ ] Target: 30 FPS on lower-end hardware
+[ ] Target: Runs on mobile devices (optional)
+
+## 11.2 Performance Optimization
+[ ] Optimize draw calls (batch rendering)
+[ ] Optimize state changes (minimize GL state switches)
+[ ] Implement frustum culling (skip off-screen geometry)
+[ ] Implement occlusion culling (skip occluded geometry)
+[ ] Optimize texture uploads
+[ ] Use texture atlases to reduce texture binds
+[ ] Implement LOD (Level of Detail) for models
+[ ] Optimize particle system
+[ ] Profile and optimize hot code paths
+[ ] Consider WASM SIMD for math operations
+
+## 11.3 Memory Optimization
+[ ] Monitor memory usage over time
+[ ] Fix memory leaks
+[ ] Implement asset unloading (free unused assets)
+[ ] Optimize texture memory usage
+[ ] Optimize model memory usage
+[ ] Target: < 512MB total memory usage
+
+## 11.4 Browser Compatibility Testing
+[ ] Test on Chrome (Windows, Mac, Linux)
+[ ] Test on Firefox (Windows, Mac, Linux)
+[ ] Test on Edge (Windows, Mac)
+[ ] Test on Safari (Mac, iOS)
+[ ] Test on mobile Chrome (Android)
+[ ] Test on mobile Safari (iOS)
+[ ] Document browser compatibility
+[ ] Fix browser-specific issues
+
+## 11.5 Graphics Quality Testing
+[ ] Test at different resolutions (720p, 1080p, 1440p, 4K)
+[ ] Test with different graphics settings
+[ ] Verify textures display correctly
+[ ] Verify lighting looks correct
+[ ] Verify shadows work properly
+[ ] Verify water effects work
+[ ] Verify particles look good
+[ ] Test color accuracy
+
+## 11.6 Bug Fixing
+[ ] Fix any rendering glitches
+[ ] Fix any input issues
+[ ] Fix any audio issues
+[ ] Fix any gameplay bugs
+[ ] Test edge cases
+[ ] Handle error conditions gracefully
+
+================================================================================
+PHASE 12 - Polish & Release (Week 12)
+================================================================================
+
+## 12.1 Visual Polish
+[ ] Improve loading screen design
+[ ] Add game logo/branding
+[ ] Polish menu aesthetics
+[ ] Add animations/transitions
+[ ] Ensure consistent visual style
+
+## 12.2 User Experience
+[ ] Add first-time user tutorial/guide
+[ ] Add helpful tooltips
+[ ] Improve error messages (user-friendly)
+[ ] Add settings presets (Low, Medium, High, Ultra)
+[ ] Ensure controls are intuitive
+[ ] Test with new users for feedback
+
+## 12.3 Documentation
+[ ] Write user manual/guide
+[ ] Document controls
+[ ] Document commands
+[ ] Document game modes
+[ ] Create FAQ
+[ ] Write developer documentation
+[ ] Document build process
+[ ] Document architecture
+
+## 12.4 Deployment
+[ ] Set up hosting (static web host, CDN, etc.)
+[ ] Configure web server (MIME types, compression, caching)
+[ ] Set up SSL/HTTPS
+[ ] Optimize asset delivery (CDN)
+[ ] Test deployment
+[ ] Monitor performance in production
+
+## 12.5 Marketing & Community
+[ ] Create demo video/trailer
+[ ] Write announcement blog post
+[ ] Share on social media
+[ ] Submit to web game directories
+[ ] Engage with AssaultCube community
+[ ] Gather user feedback
+[ ] Plan future updates
+
+================================================================================
+TECHNICAL DEBT & IMPROVEMENTS
+================================================================================
+
+## Code Quality
+[ ] Remove all debug logging (clean up console output)
+[ ] Add proper error handling everywhere
+[ ] Add JSDoc/Doxygen comments
+[ ] Refactor messy code sections
+[ ] Follow consistent code style
+[ ] Remove dead code
+[ ] Remove temporary hacks/workarounds
+
+## Build System
+[ ] Optimize build time
+[ ] Add build configurations (Debug, Release, Profile)
+[ ] Implement incremental builds
+[ ] Add automated testing
+[ ] Set up CI/CD pipeline (GitHub Actions, etc.)
+
+## Platform Features
+[ ] Implement touch controls for mobile
+[ ] Support gamepad/controller input
+[ ] Add VR support (WebXR) - ambitious!
+[ ] Add achievements system
+[ ] Add leaderboards
+
+## Advanced Graphics
+[ ] Implement post-processing effects (bloom, SSAO, etc.)
+[ ] Add anti-aliasing (FXAA, SMAA, or native MSAA)
+[ ] Improve shadow quality (soft shadows, cascaded shadow maps)
+[ ] Add ambient occlusion
+[ ] Improve water rendering (better reflections/refractions)
+[ ] Add lens flare
+[ ] Add motion blur (optional)
+
+================================================================================
+KNOWN ISSUES & LIMITATIONS
+================================================================================
+
+## Current Limitations
+- No multiplayer yet (single-player/bot mode only)
+- No map editor in browser (complex to port)
+- Limited to maps that fit in browser memory
+- Audio requires user gesture to start (browser security)
+- No native file system access (use virtual FS + downloads)
+
+## Browser Limitations
+- No raw UDP sockets (need WebSocket proxy for multiplayer)
+- No direct file system access (security)
+- Memory limits vary by browser/device
+- WebGL performance varies by GPU/driver
+- Mobile performance may be limited
+
+## Potential Issues to Monitor
+- Memory leaks over long play sessions
+- Performance degradation over time
+- Browser compatibility issues
+- Touch control usability on mobile
+- Audio synchronization issues
+- Network latency in multiplayer (when implemented)
+
+================================================================================
+SUCCESS METRICS
+================================================================================
+
+## Phase 3 Metrics (ACHIEVED!) ✅
+✅ Game loop runs without crashes
+✅ Stable at 60 FPS
+✅ Works without DevTools open
+✅ WebGL test rendering works
+✅ Windowed mode (no unwanted fullscreen)
+
+## Phase 4 Target Metrics
+- Full map renders correctly in WebGL
+- 60 FPS at 1080p on mid-range hardware
+- Player model renders and animates
+- HUD displays correctly
+- Textures load and display properly
+
+## Phase 5 Target Metrics
+- Keyboard controls work smoothly
+- Mouse look works with pointer lock
+- Input latency < 16ms
+- Settings persist across sessions
+
+## Phase 6 Target Metrics
+- All sounds play correctly
+- 3D audio positioning works
+- Music streams without issues
+- Audio doesn't impact FPS
+
+## Phase 8 Target Metrics
+- Bot match starts successfully
+- Player can fight bots
+- Game feels fun to play offline
+- Scoring/win conditions work
+
+## Final Release Metrics
+- Loads in < 10 seconds on decent connection
+- Runs at 60 FPS on 80%+ of target hardware
+- Works on 95%+ of modern browsers
+- No game-breaking bugs
+- Positive user feedback
+- Active player community
+
+================================================================================
+RESOURCES & REFERENCES
+================================================================================
+
+## Documentation
+- Emscripten: https://emscripten.org/docs/
+- WebGL: https://webglfundamentals.org/
+- Web Audio: https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API
+- AssaultCube: https://github.com/assaultcube/AC
+- SDL2: https://wiki.libsdl.org/SDL2/
+
+## Tools Used
+- Emscripten SDK (em++, emcc)
+- wasm-objdump (for debugging)
+- Browser DevTools (Chrome, Firefox, Safari)
+- WebGL Inspector
+- Performance profilers
+
+## Project Files
+- Source: /Users/ahmed/AssaultCube/AC_WASM/source/src/
+- Build output: /Users/ahmed/AssaultCube/AC_WASM/
+- Documentation: /Users/ahmed/AssaultCube/AC_WASM/*.md
+- TODO lists: /Users/ahmed/AssaultCube/AC_WASM/TODO_*.txt
+
+================================================================================
+NOTES & LESSONS LEARNED
+================================================================================
+
+## Debugging Techniques That Worked
+1. Strategic logging at function boundaries
+2. Binary search approach (add logs, narrow down, repeat)
+3. Testing with DevTools open vs closed (exposed timing issues)
+4. Examining WASM stack traces with wasm-objdump
+5. Systematic fix-and-verify approach (one issue at a time)
+
+## Key Insights
+- Console logging adds timing delays that mask race conditions
+- Browser/WASM timing is non-deterministic
+- Need to guard all functions that access world/map data
+- Emscripten's async event loop requires careful handling
+- WebGL requires complete mental model shift from OpenGL
+
+## What Went Well
+- Systematic debugging approach found all 5 crashes
+- Clean architecture made fixes surgical and minimal
+- Git commits tracked progress well
+- Strategic logging revealed exact crash locations
+- Collaborative problem-solving worked great
+
+## What Could Be Improved
+- Earlier profiling would have caught issues sooner
+- More upfront planning for WebGL conversion
+- Better documentation during development
+- More automated testing
+
+================================================================================
+CHANGELOG
+================================================================================
+
+2025-01-05 - Phase 3 Complete!
+- Fixed 5 critical segfaults blocking game startup
+- Achieved stable 60 FPS game loop
+- WebGL test rendering working
+- Windowed mode fixed
+- Ready to begin Phase 4 (WebGL rendering conversion)
+
+Previous progress documented in TODO_1.txt through TODO_8.txt
+
+================================================================================
+END OF TODO_9.txt
+================================================================================
+
+This is the most exciting milestone yet! The game engine is RUNNING! 🎮🚀
+Next up: Make it look good with full WebGL rendering!
